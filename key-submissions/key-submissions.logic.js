@@ -19,7 +19,7 @@ export function collect(rows,{dispatchFilter='all',dispatchMapped=true}={}){
   let next='Dispatch',target=dates.LatestDispatch.value??dates.OriginalDispatch.value,complete=false;
   if(required.value===false||dates.ActualDispatch.value!==null){next='Submission';target=dates.LatestSubmission.value;if(dates.ActualSubmission.value!==null){next='Approval';target=dates.LatestApproval.value;}}
   if(dates.ActualApproval.value!==null){next='Approved';target=dates.ActualApproval.value;complete=true;}
-  if(dates.ActualDispatch.issue||dates.ActualSubmission.issue||dates.ActualApproval.issue){next='Check dates';target=null;}
+  if(dates.ActualDispatch.issue||dates.ActualSubmission.issue||dates.ActualApproval.issue){next='Check dates';target=null;complete=false;}
   if(next==='Dispatch'&&dates.LatestDispatch.issue)target=null;
   const statuses=values('SubStatus'),status=statuses.length===1?statuses[0]:statuses.length?'Multiple statuses':'Not provided';
   records.push({id,ros:values('ROID'),products:values('Product'),countries:values('Country'),sites:values('Site'),status,statuses,next,target,complete,dates,issues,scopeDate:chosen.value,scopeSource:source,alternativeScope,dispatchRequired:required});
@@ -27,4 +27,67 @@ export function collect(rows,{dispatchFilter='all',dispatchMapped=true}={}){
  records.sort((a,b)=>Number(a.complete)-Number(b.complete)||(a.target??Infinity)-(b.target??Infinity)||a.id.localeCompare(b.id));
  return {records,excluded,undated,outside,qualifying,unidentified};
 }
-export function selectPage(records,{query='',page=0,size=10}={}){const q=query.trim().toLowerCase(),matches=records.filter(r=>[r.id,...r.ros,...r.products,...r.countries,...r.sites,r.status].join(' ').toLowerCase().includes(q)),pages=Math.max(1,Math.ceil(matches.length/size)),index=Math.min(Math.max(0,page),pages-1);return {matches,page:index,pages,rows:matches.slice(index*size,(index+1)*size)};}
+const DAY=86400000;
+export const stageOptions=Object.freeze([{key:'all',label:'All milestones'},{key:'dispatch',label:'Dispatch'},{key:'submission',label:'Submission'},{key:'approval',label:'Approval'},{key:'approved',label:'Approved'},{key:'review',label:'Check dates'}]);
+export const attentionOptions=Object.freeze([{key:'all',label:'All'},{key:'overdue',label:'Overdue'},{key:'due30',label:'Due within 30 days'},{key:'approved',label:'Approved'},{key:'review',label:'Needs review'}]);
+export const sortOptions=Object.freeze([{key:'next',label:'Next date: earliest first'},{key:'next-desc',label:'Next date: latest first'},{key:'id',label:'Submission ID'},{key:'product',label:'Product'},{key:'country',label:'Country'},{key:'status',label:'Submission state'}]);
+export function referenceDay(now=new Date()){
+ const date=now instanceof Date?now:new Date(now);
+ if(!Number.isFinite(+date))throw Error('A valid current date is required.');
+ return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-DAY;
+}
+export function describeNext(record,{now,asOf=referenceDay(now)}={}){
+ if(!Number.isFinite(asOf))throw Error('A valid reference day is required.');
+ const stage=({Dispatch:'dispatch',Submission:'submission',Approval:'approval',Approved:'approved','Check dates':'review'})[record.next]||'review';
+ const pending=['dispatch','submission','approval'].includes(stage),approved=stage==='approved';
+ const dated=Number.isFinite(record.target),days=dated?Math.round((record.target-asOf)/DAY):null;
+ const overdue=pending&&dated&&days<0,due30=pending&&dated&&days>=0&&days<=30,missingTarget=pending&&!dated;
+ const review=stage==='review'||!!record.issues?.length||record.dispatchRequired?.key==='review'||missingTarget;
+ let kind,label;
+ if(stage==='review'){kind='review';label='Check dates';}
+ else if(approved){kind='approved';label='Approval recorded';}
+ else if(missingTarget){kind='missing';label='Target not provided';}
+ else if(overdue){kind='overdue';label=Math.abs(days)+' '+(days===-1?'day':'days')+' overdue';}
+ else if(days===0){kind='due';label='Due on reference date';}
+ else if(due30){kind='due';label='Due in '+days+' '+(days===1?'day':'days');}
+ else {kind='upcoming';label='Upcoming';}
+ return {stage,kind,label,days,overdue,due30,approved,review,missingTarget,asOf};
+}
+function selectedValues(value){return new Set((value instanceof Set?[...value]:Array.isArray(value)?value:value?[value]:[]).map(v=>clean(v).toLowerCase()).filter(v=>v&&v!=='all'));}
+function matchesSelection(values,selected){return !selected.size||(values||[]).some(value=>selected.has(clean(value).toLowerCase()));}
+function scopeRows(records,{query='',country='',site='',status='',stage='all'}={}){
+ const q=clean(query).toLowerCase(),countries=selectedValues(country),sites=selectedValues(site),statuses=selectedValues(status),stages=selectedValues(stage);
+ return records.filter(r=>[r.id,...r.ros,...r.products,...r.countries,...r.sites,r.status].join(' ').toLowerCase().includes(q)&&matchesSelection(r.countries,countries)&&matchesSelection(r.sites,sites)&&matchesSelection([r.status,...(r.statuses||[])],statuses)&&(!stages.size||stages.has(({Dispatch:'dispatch',Submission:'submission',Approval:'approval',Approved:'approved','Check dates':'review'})[r.next]||'review')));
+}
+function byAttention(records,attention,context){return ['overdue','due30','approved','review'].includes(attention)?records.filter(record=>describeNext(record,context)[attention]):records;}
+export function filterRows(records,options={}){
+ const context={asOf:options.asOf??referenceDay(options.now)};
+ return byAttention(scopeRows(records,options),options.attention||'all',context);
+}
+export function summarizeRows(records,options={}){
+ const context={asOf:options.asOf??referenceDay(options.now)},summary={total:records.length,overdue:0,due30:0,approved:0,review:0};
+ for(const record of records){const next=describeNext(record,context);for(const key of ['overdue','due30','approved','review'])if(next[key])summary[key]++;}
+ return summary;
+}
+export function sortRows(records,{sort='next',direction='asc'}={}){
+ const descending=sort==='next-desc'||direction==='desc',field=sort==='next-desc'?'next':sort;
+ const sign=descending?-1:1,compareText=(a,b)=>clean(a).localeCompare(clean(b),undefined,{sensitivity:'base'});
+ return [...records].sort((a,b)=>{
+  let value=0;
+  if(field==='next'){
+   value=Number(a.next==='Approved')-Number(b.next==='Approved');
+   if(!value){const ad=Number.isFinite(a.target),bd=Number.isFinite(b.target);value=Number(!ad)-Number(!bd);if(!value&&ad&&bd)value=sign*(a.target-b.target);}
+  }else if(field==='product')value=sign*compareText(a.products?.[0],b.products?.[0]);
+  else if(field==='country')value=sign*compareText(a.countries?.[0],b.countries?.[0]);
+  else if(field==='status')value=sign*compareText(a.status,b.status);
+  else value=sign*compareText(a.id,b.id);
+  return value||a.id.localeCompare(b.id);
+ });
+}
+export function selectPage(records,options={}){
+ const {page=0,size=10}=options,asOf=options.asOf??referenceDay(options.now),baseMatches=scopeRows(records,options);
+ const summary=summarizeRows(baseMatches,{asOf}),matches=sortRows(byAttention(baseMatches,options.attention||'all',{asOf}),options);
+ const pageSize=Number.isFinite(size)?Math.max(1,Math.floor(size)):10,pages=Math.max(1,Math.ceil(matches.length/pageSize));
+ const index=Math.min(Math.max(0,Number.isFinite(page)?Math.floor(page):0),pages-1);
+ return {matches,baseMatches,summary,asOf,page:index,pages,size:pageSize,rows:matches.slice(index*pageSize,(index+1)*pageSize)};
+}
