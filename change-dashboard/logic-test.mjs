@@ -3,7 +3,7 @@ import {analyze,derive,roles,mapTable,previousDay,dateField,planningDates,safeUR
 import {demoRows,demoAsOf,largeRows} from './demo-data.mjs';
 import {compare,tableRows,dueOrder} from './table-tools.mjs';
 const options={asOf:demoAsOf},base=demoRows[0],one=overrides=>analyze([{...base,...overrides}],options).submissions.get(base.SubID);
-assert.equal(roles.length,70);assert.equal(new Set(roles).size,70);
+assert.equal(roles.length,72);assert.equal(new Set(roles).size,72);
 assert.equal(previousDay(new Date('2026-11-10T10:00:00Z')),demoAsOf);
 assert.equal(previousDay(new Date('2026-07-01T23:30:00Z')),Date.UTC(2026,6,1),'Dublin daylight saving calendar day');
 assert.equal(dateField([{d:'1970-01-01'}],'d',demoAsOf).value,0);
@@ -178,7 +178,7 @@ const sameDates=analyze([planningRow('SAME','2027-03-15','2027-03-15'),planningR
 assert.equal(sameDates.eventCompletion.kind,'dated');assert.deepEqual(sameDates.planningDates.items[0].values,['15 Mar 2027']);
 const epochZero=planningDates(dateField([{d:'1970-01-01'}],'d',demoAsOf),dateField([],'d',demoAsOf));assert.equal(epochZero.value,0,'zero timestamp remains a valid sort value');
 const planningCsv=toCsv(plans.shown,'event'),csvHeaders=planningCsv.split('\r\n')[0].split(',');
-assert.equal(csvHeaders.length,21);assert.equal(csvHeaders[13],'"Planned implementation date"');assert.equal(csvHeaders[20],'"Event planned completion date"');
+assert.equal(csvHeaders.length,26);assert.equal(csvHeaders[13],'"Planned implementation date"');assert.equal(csvHeaders[20],'"Event planned completion date"');
 assert.match(planningCsv,/15 Mar 2027/);assert.match(planningCsv,/30 Nov 2026/);assert.match(planningCsv,/01 Dec 2026/);
 const originalQueues=derive(analyze(planningRows.map(({ChangePlannedImplementation,EventPlannedCompletion,...row})=>row),eventOptions),{view:'all'});
 assert.deepEqual(plans.counts,originalQueues.counts,'planning display dates must not change overdue or approval queues');

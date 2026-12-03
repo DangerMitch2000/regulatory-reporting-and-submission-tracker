@@ -20,7 +20,7 @@ async function runChecks(page,demoRows,artifacts){
    await page.setViewportSize({width,height:900});await send(width,height);await resetScroll();await paint();
    const layout=await scope.evaluate(section=>{
     const root=section.querySelector('.change-dashboard');
-    const selectors='.cd-filters label,.cd-search label,.cd-metric-label,.cd-heading-actions button,.cd-record,.cd-title,.cd-context,.cd-planning-label,.cd-planning-value,.cd-evidence dt,.cd-evidence dd,.cd-countries td,.cd-page';
+    const selectors='.cd-filters label,.cd-search label,.cd-metric-label,.cd-heading-actions button,.cd-record,.cd-title,.cd-event-description,.cd-qms-reference,[data-multi-trigger],.cd-context,.cd-planning-label,.cd-planning-value,.cd-evidence dt,.cd-evidence dd,.cd-countries td,.cd-page';
     const tiny=[...root.querySelectorAll(selectors)].filter(n=>n.getClientRects().length&&n.checkVisibility({checkVisibilityCSS:true})).map(n=>({label:n.textContent.trim().slice(0,80),font:parseFloat(getComputedStyle(n).fontSize)})).filter(n=>n.font<13);
     const filters=root.querySelector('.cd-filters').getBoundingClientRect(),labels=[...root.querySelectorAll('.cd-filters>label')].map(n=>{const b=n.getBoundingClientRect();return {text:n.textContent.trim().slice(0,30),left:b.left,right:b.right,top:b.top,bottom:b.bottom};});
     const search=root.querySelector('.cd-search').getBoundingClientRect(),heading=root.querySelector('.cd-heading').getBoundingClientRect(),header=root.querySelector('.cd-header').getBoundingClientRect();
@@ -37,7 +37,7 @@ async function runChecks(page,demoRows,artifacts){
      const root=section.querySelector('.change-dashboard'),canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d',{willReadFrequently:true});const rgb=s=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=s;ctx.fillRect(0,0,1,1);const a=ctx.getImageData(0,0,1,1).data;return [a[0],a[1],a[2],a[3]/255];};
      const luminance=c=>{const v=c.slice(0,3).map(n=>{n/=255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;});return v[0]*.2126+v[1]*.7152+v[2]*.0722;};
      const background=node=>{let out=[255,255,255],layers=[];for(let n=node;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);layers.push(c);if(c[3]===1)break;}for(const c of layers.reverse())out=out.map((x,i)=>c[i]*c[3]+x*(1-c[3]));return out;};
-     return [...root.querySelectorAll('.cd-metric-label,.cd-record,.cd-title,.cd-context,.cd-heading-actions button,.cd-filters>label,.cd-page,.cd-theme')].filter(n=>n.getClientRects().length&&n.checkVisibility({checkVisibilityCSS:true})).map(n=>{const fg=rgb(getComputedStyle(n).color),bg=background(n),a=luminance(fg),b=luminance(bg);return {label:n.textContent.trim().slice(0,70),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),fg,bg};}).filter(n=>n.ratio<4.5-0.01);
+     return [...root.querySelectorAll('.cd-metric-label,.cd-record,.cd-title,.cd-event-description,.cd-qms-reference,[data-multi-trigger],.cd-context,.cd-heading-actions button,.cd-filters>label,.cd-page,.cd-theme')].filter(n=>n.getClientRects().length&&n.checkVisibility({checkVisibilityCSS:true})).map(n=>{const fg=rgb(getComputedStyle(n).color),bg=background(n),a=luminance(fg),b=luminance(bg);return {label:n.textContent.trim().slice(0,70),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),fg,bg};}).filter(n=>n.ratio<4.5-0.01);
     });
     assert.deepEqual(contrasts,[],'Ordinary text has at least4.5:1 contrast in '+theme+' at '+width);
    }

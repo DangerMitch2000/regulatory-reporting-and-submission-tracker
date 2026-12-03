@@ -1,10 +1,31 @@
-# Change Dashboard 1.10.0
+# Change Dashboard 1.11.0
 
-[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.10.0/change-dashboard-1.10.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.10.0)
+[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.11.0/change-dashboard-1.11.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.11.0)
 
-A separate daily worklist with **Event (default), Change ID and Application views**, preserving the Regulatory Tracker's existing **69 field roles** and adding one optional **Commercial region** role. Filter by manufacturing site, product, business unit, commercial region, country and record state. Select a summary count, an event/change/application, then a country to inspect the evidence and linked source records. The existing Tracker and Registration Coverage Map remain separate visuals.
+A separate daily worklist with **Event (default), Change ID and Application views**, reusing the Regulatory Tracker's existing fields with optional **Commercial region**, **Event subtype** and **Event description** fields (**72 roles** in total). Filter by manufacturing site, product, catalog code, business unit, commercial region, country, record state and event subtype. Select a summary count, an event/change/application, then a country to inspect the evidence and linked source records. The existing Tracker and Registration Coverage Map remain separate visuals.
 
-**Preview release:** package version **1.10.0.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+**Preview release:** package version **1.11.0.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+
+## Event fields and filters in 1.11.0
+
+The dashboard adds a multi-select **Catalog code** filter, an **Event subtype** filter, Event descriptions and a **QMS reference** column. Dark remains the default and Business unit still starts at ID.
+
+| Source column | Power BI field well | Mapping |
+| --- | --- | --- |
+| `catalog_or_reference_number__v` | Catalog number (`CatalogNumber`) | Existing role |
+| `event_subtype__c` | Event subtype (`EventSubtype`) | New optional role |
+| `description__c` from the Event table | Event description (`EventDescription`) | New optional role |
+| `related_change_control_number__rim` from the Event table | Event QMS reference (`EventQMS`) | Existing role |
+
+- **Catalog code:** select one or several codes. Matching is OR within this filter and combines with the other filters. A match selects the parent record while retaining its country-work context; it does not count joined product/catalog rows as extra events or submissions.
+- **Event subtype:** starts with **Product Change Assessment** and **(Blank)** selected. Blank means the event has no recorded subtype, not merely a blank cell on one joined row. Other subtypes stay available when selected or when the filter is set to All. If the role is not mapped, the control is disabled and the dashboard does not exclude old records for missing subtype data.
+- In either multi-select menu, select values and choose **Apply**, or **Cancel** to keep the current filter. **All values** includes every value; **Clear selection** clears only the menu draft.
+- **Clear filters** sets both new filters to All. **Reset table** retains them. Selections survive refresh, resize and changing View by within the current visual instance.
+- **Event description:** appears under the event identifier in the main list, replacing the short product summary when present. Full descriptions and products remain available in Details; products also stay in the row tooltip. Linked submission details show descriptions together with their source Event ID only when the delivered data includes a complete Event → Application → RO → Submission path. A shared application or a missing intermediate link does not transfer another event's description.
+- **QMS reference:** uses the event's related change-control number in the main list. It remains separate from the parent Change ID's QMS reference; multiple delivered references are retained.
+- Descriptions are included in search, record-column filtering and exported details; the QMS reference column supports sorting and filtering. Descriptions never change milestone dates, states or completion evidence. Loaded coverage still describes all delivered records; worklist counts follow the active filters.
+
+Import **change-dashboard-1.11.0.0.pbiviz**, replacing the existing visual. Its identity and all previous **70 field roles** are preserved; the two new optional roles bring the total to **72**. Map the source fields above to enable the new information. No new Submission view is introduced.
 
 ## Readability update in 1.10.0
 
@@ -82,7 +103,7 @@ Validation covers the real visual lifecycle and packaged browser runtime, long s
 ## Install and map existing fields
 
 1. Download the `.pbiviz` above. In Power BI Desktop, use **Visualizations (…) → Import a visual from a file**.
-2. For an existing Change Dashboard, confirm replacement on import: its visual identity and all 70 field roles are unchanged. No remapping is required for 1.10.0. If Commercial region is not yet mapped, use your separate source column in **Commercial region** (CommercialRegion); it does not use Registration region or a country-to-region lookup. For a new instance, map the same source columns used in the Tracker into the matching named wells; Power BI does not automatically copy another visual's mappings.
+2. For an existing Change Dashboard, confirm replacement on import: its visual identity and the original 70 field roles are preserved. Add Event subtype and Event description to enable the new 1.11.0 fields; the total is now 72 roles. If Commercial region is not yet mapped, use your separate source column in **Commercial region** (CommercialRegion); it does not use Registration region or a country-to-region lookup. For a new instance, map the same source columns used in the Tracker into the matching named wells; Power BI does not automatically copy another visual's mappings.
 3. Map **EventName** for Event view, **AppID** for Application view and **ChangeID** for Change ID view. Each view works independently of the other parent IDs. If EventName is unmapped on first load, the visual starts with the available Application or Change ID mapping. Include the country/RO and filing identifiers below. Add status and date evidence before interpreting the action counts. Keep identifiers as text; select **Don't summarize** and raw date columns, not date hierarchies.
 4. Validate a few known changes against Velocity, including a pending country, an overdue dispatch, a submitted filing and an approved registration. Save and publish your report as usual.
 
@@ -202,6 +223,7 @@ npx playwright install chromium
 cd ..
 node logic-test.mjs
 node search-logic-test.mjs
+node event-fields-test.mjs
 node date-input-test.mjs
 node relationships-test.mjs
 node graph-browser-test.cjs
@@ -215,4 +237,4 @@ cd ..
 node verify-package.cjs
 ```
 
-The CI workflow pins Ubuntu 24.04 and dependency versions and tests the actual Visual class and packaged JavaScript. Manual runs with **publish** enabled also publish a separate versioned GitHub preview release and verify downloaded release assets against the staged files. Tests cover duplicate data, expected-response matching, conflicting countries/links/states, missing/future dates, state evidence, 10,000 submissions plus 64,000 delivered rows with only eight Change IDs, pagination, resize, partial delivery, Dark/Light/high contrast, safe links and clipboard/export fallback. The runtime has no external service dependency; `ExportContent` is optional.
+The CI workflow pins Ubuntu 24.04 and dependency versions and tests the actual Visual class and packaged JavaScript. Manual runs with **publish** enabled also publish a separate versioned GitHub preview release and verify downloaded release assets against the staged files. Tests cover duplicate data, expected-response matching, conflicting countries/links/states, missing/future dates, state evidence, 10,000 submissions plus 64,000 delivered rows with only eight Change IDs, pagination, resize, partial delivery, Dark/Light/high contrast, safe links and clipboard/export fallback. The event-field checks cover multi-select Apply/Cancel, canonical blank subtypes, legacy unmapped reports, exact event-to-submission context, search, QMS sorting and export. The runtime has no external service dependency; `ExportContent` is optional.

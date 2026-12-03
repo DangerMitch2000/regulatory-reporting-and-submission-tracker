@@ -1,4 +1,15 @@
-# Change Dashboard 1.10.0 — clearer, simpler presentation
+# Change Dashboard 1.11.0 — event context and multi-select filters
+
+- Adds Catalog code multi-selection using the existing CatalogNumber role.
+- Adds Event subtype, initially selecting Product Change Assessment or blank, with All and other subtype choices available.
+- Displays Event description in the event list and on its linked submission details, using delivered Event → Application → RO → Submission paths.
+- Adds QMS reference to the main list from the existing EventQMS role (related change-control number).
+- Preserves full descriptions, multiple references, search/export access, existing distinct counts and the dark design.
+- Keeps the original 70 field roles and visual identity; adds only EventSubtype and EventDescription (72 total).
+
+Import **change-dashboard-1.11.0.0.pbiviz** and map the two new optional Event fields. See the README for the four source-column mappings and filter rules.
+
+## Change Dashboard 1.10.0 — clearer, simpler presentation
 
 - Keeps Dark as the default, with brighter accents for summaries, statuses and selected rows; Light remains available.
 - Improves text size and contrast across filters, tables, evidence and record counts.

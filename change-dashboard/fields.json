@@ -189,7 +189,7 @@
     "name": "EventQMS",
     "displayName": "Event QMS reference",
     "kind": "Grouping",
-    "description": "Map the source column to this role; no renaming required."
+    "description": "Map the event related_change_control_number__rim as its QMS reference. Keep separate from Change QMS reference."
   },
   {
     "name": "ChangeID",
@@ -381,7 +381,7 @@
     "name": "CatalogNumber",
     "displayName": "Catalog number",
     "kind": "Grouping",
-    "description": "Map the source column to this role; no renaming required."
+    "description": "Map catalog_or_reference_number__v (catalog code / reference number). Keep text values and leading zeros; do not summarize."
   },
   {
     "name": "RegistrationManufacturingSite",
@@ -418,5 +418,17 @@
     "displayName": "Commercial region",
     "kind": "Grouping",
     "description": "Map the separate Commercial region source column. Do not use Registration region or infer from country. Do not summarize."
+  },
+  {
+    "name": "EventSubtype",
+    "displayName": "Event subtype",
+    "kind": "Grouping",
+    "description": "Map the event event_subtype__c. Starts with Product Change Assessment or blank selected; clear the filter to include all subtypes."
+  },
+  {
+    "name": "EventDescription",
+    "displayName": "Event description",
+    "kind": "Grouping",
+    "description": "Map the event description__c. Event text follows only delivered Event → Application → RO → Submission paths."
   }
 ]

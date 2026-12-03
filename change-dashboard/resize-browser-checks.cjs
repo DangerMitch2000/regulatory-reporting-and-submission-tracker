@@ -23,7 +23,7 @@ async function runChecks(page,demoRows){
     assert.equal(result.diagramOpen,true,'Resize preserves the open diagram');assert.equal(await page.evaluate(id=>dashboardHarness.state(id).selected,id),'RESIZE-EVENT','Resize preserves the selected item');
    }
    assert.deepEqual(captures[0],captures[1],'Identical '+width+'px visuals retain text and layout in different browser windows');
-   const result=captures[0];assert.equal(result.filterColumns,width<550?2:width<800?3:7,'Filters use the visual-width breakpoint');assert.equal(result.countryColumns,width<800?1:2,'Country details use the visual-width breakpoint');
+   const result=captures[0];assert.equal(result.filterColumns,width<550?2:width<800?3:5,'Nine filters use readable columns at visual-width breakpoints');assert.equal(result.countryColumns,width<800?1:2,'Country details use the visual-width breakpoint');
    if(width<800)assert.equal(result.evidenceColumns,width<550?2:3,'Narrow evidence fields wrap within the visual');
   }
   await resize(900,300);const short=await dimensions();assert.equal(short.hostHeight,300);assert.equal(short.appHeight,300,'A short visual stays within its host frame');

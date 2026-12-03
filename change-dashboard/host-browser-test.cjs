@@ -69,7 +69,7 @@ async function countryDiagramChecks(page,demoRows){
  assert.deepEqual(await scope.locator('.cd-coverage').allTextContents(),coverage,'linked selection does not change record counts');
  await node('registration','LINK-REG-DE').click();
  assert.equal(await page.evaluate(()=>dashboardHarness.state('countrylink').country),'germany');
- assert.match(await scope.locator('.cd-evidence h3').textContent(),/Germany/);assert.deepEqual(await relatedCountries(),['germany']);
+ assert.match(await scope.locator('.cd-evidence > h3').textContent(),/Germany/);assert.deepEqual(await relatedCountries(),['germany']);
  assert.equal(await scope.locator('.cd-countries tr[data-country-key=germany]').getAttribute('data-selected'),'true');
  await node('event','LINK-EVENT').click();
  assert.deepEqual(await relatedCountries(),['?','france','germany']);
@@ -79,14 +79,14 @@ async function countryDiagramChecks(page,demoRows){
  await scope.locator('[data-filter-toggle=country][data-col=country]').click();await scope.locator('[data-table-filter=country][data-col=country]').fill('France');
  await node('submission','LINK-SUB-DE').click();
  assert.equal(await scope.locator('[data-table-filter=country][data-col=country]').inputValue(),'France','node click preserves country table filters');
- assert.match(await scope.locator('.cd-evidence h3').textContent(),/Germany/);assert.equal(await scope.locator('.cd-countries tbody tr').count(),1);
+ assert.match(await scope.locator('.cd-evidence > h3').textContent(),/Germany/);assert.equal(await scope.locator('.cd-countries tbody tr').count(),1);
  assert(await scope.locator('[data-action=reveal-countries]').isVisible(),'hidden related country has an explicit reveal action');
  await scope.locator('[data-action=reveal-countries]').click();assert.equal(await scope.locator('[data-table-filter=country][data-col=country]').inputValue(),'');
  assert.equal(await scope.locator('.cd-countries tbody tr').count(),3);assert.deepEqual(await relatedCountries(),['germany']);
  await scope.locator('[data-graph-mode=list]').click();await node('submission','LINK-SUB-FR').click();
- assert.match(await scope.locator('.cd-evidence h3').textContent(),/France/);assert.deepEqual(await relatedCountries(),['france'],'List mode shares diagram/country selection');
+ assert.match(await scope.locator('.cd-evidence > h3').textContent(),/France/);assert.deepEqual(await relatedCountries(),['france'],'List mode shares diagram/country selection');
  await scope.locator('[data-action=country][data-value="?"]').click();assert.equal(await page.evaluate(()=>dashboardHarness.state('countrylink').country),'?');
- assert.match(await scope.locator('.cd-evidence h3').textContent(),/Country not recorded/);
+ assert.match(await scope.locator('.cd-evidence > h3').textContent(),/Country not recorded/);
  await scope.locator('[data-graph-mode=diagram]').click();assert.deepEqual(await activeIDs(),['LINK-APP-UNKNOWN','LINK-CHANGE','LINK-EVENT','LINK-REG-UNKNOWN','LINK-RO-UNKNOWN','LINK-SUB-UNKNOWN'].sort(),'missing country stays explicit and does not select every node');
  await node('registration','LINK-REG-UNKNOWN').click();assert.deepEqual(await relatedCountries(),['?']);
  const sharedRows=rows.map(row=>['LINK-SUB-FR','LINK-SUB-DE'].includes(row.SubID)?{...row,AppID:'LINK-SHARED-APP'}:row);
@@ -98,17 +98,18 @@ async function countryDiagramChecks(page,demoRows){
  assert.equal(await scope.locator('[data-node][aria-pressed=true]').count(),0,'refresh removes stale selected graph record');assert.equal(await scope.locator('.cd-countries tr[data-related=true]').count(),0);
  await scope.locator('[data-action=related][data-value=LINK-OTHER][data-kind=submission]').click();
  assert.equal(await scope.locator('[data-node][aria-pressed=true]').count(),0);assert.equal(await scope.locator('.cd-countries tr[data-related=true]').count(),0,'switching event clears previous linked-country focus');
- assert.match(await scope.locator('.cd-evidence h3').textContent(),/Ireland/);assert(!((await activeIDs()).some(id=>id==='LINK-SUB-FR')));
+ assert.match(await scope.locator('.cd-evidence > h3').textContent(),/Ireland/);assert(!((await activeIDs()).some(id=>id==='LINK-SUB-FR')));
  await page.evaluate(async()=>{dashboardHarness.instances.countrylink.visual.destroy();await dashboardHarness.instances.countrylink.visual.queue;});
  console.log('PASS country/diagram links: exact country branches, shared records, two-way evidence, keyboard and List mode, explicit filtered-country reveal, missing countries and refresh isolation.');
 }
-async function run({packaged}={}){
+async function run({packaged,checks}={}){
  const {roles}=await import('./logic.mjs'),{demoRows,largeRows}=await import('./demo-data.mjs');fs.mkdirSync(artifacts,{recursive:true});let script,css;
  if(packaged){script='window.powerbi={};\n'+packaged.content.js+'\nwindow.dashboardFactory=o=>window.powerbi.visuals.plugins['+JSON.stringify(packaged.visual.guid)+'].create(o);';css=packaged.content.css;}
  else{const r=await dependency('esbuild').build({absWorkingDir:__dirname,tsconfigRaw:{compilerOptions:{target:'ES2022'}},stdin:{contents:"import {Visual} from './powerbi/src/visual.ts';window.dashboardFactory=o=>new Visual(o);",resolveDir:__dirname,loader:'ts'},bundle:true,outfile:path.join(artifacts,'host.js'),loader:{'.less':'css'},format:'iife'});script=fs.readFileSync(path.join(artifacts,'host.js'),'utf8');css=fs.readFileSync(path.join(artifacts,'host.css'),'utf8');}
  script+='\n('+harness.toString()+')('+JSON.stringify(roles)+');';
  const server=http.createServer((req,res)=>{if(req.url==='/runtime.js')res.writeHead(200,{'Content-Type':'text/javascript'}).end(script);else if(req.url==='/')res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}'+css+'</style></head><body><script src="/runtime.js"></script></body></html>');else res.writeHead(404).end();});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
  try{const channel=process.env.CHANGE_BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined);browser=await dependency('@playwright/test').chromium.launch({headless:true,...(channel?{channel}:{})});const page=await browser.newPage({viewport:{width:1280,height:1000},timezoneId:'Europe/Dublin'});await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('Clipboard unavailable in test');}},configurable:true}));await page.clock.install({time:new Date('2026-11-10T12:00:00Z')});const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:'))external.push(r.url());});await page.goto('http://127.0.0.1:'+server.address().port);
+ if(checks==='event-fields'){await require('./event-fields-browser-checks.cjs').runChecks(page,demoRows,artifacts);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
  await page.evaluate(()=>dashboardHarness.create('first'));await page.evaluate(rows=>dashboardHarness.send('first',rows,{segment:true}),demoRows.slice(0,1));assert.deepEqual(await page.evaluate(()=>dashboardHarness.instances.first.calls),[{aggregate:true,visible:3}]);
  await page.evaluate(rows=>dashboardHarness.send('first',rows),demoRows);assert.equal(await page.locator('[data-group]').inputValue(),'event');assert.deepEqual(await page.evaluate(()=>dashboardHarness.metrics('first')),[2,2,1]);await page.locator('[data-group]').selectOption('change');assert.deepEqual(await page.evaluate(()=>dashboardHarness.metrics('first')),[1,2,1]);
  assert.equal(await page.locator('[data-theme]').inputValue(),'dark','Dashboards retain the requested Dark default');
@@ -120,10 +121,10 @@ async function run({packaged}={}){
  await page.locator('[data-action=reset-table]').click();assert.equal(await page.locator('.cd-record[data-action=change]').first().textContent(),'DEMO-CHG-103');
  await page.locator('[data-filter-toggle=main][data-col=record]').click();await page.locator('[data-table-filter=main][data-col=record]').fill('CHG-102');assert.equal(await page.locator('.cd-change-table tbody tr').count(),1);assert.match(await page.locator('.cd-coverage').first().textContent(),/Chg 1.*Events 1.*Apps 1.*ROs 1.*Subs 1.*Regs 0/);
  await page.locator('[data-action=reset-table]').click();
- for(const col of ['record','related','implementation','progress','due','action']){await page.locator('[data-sort=main][data-col='+col+']').click();assert.equal(await page.locator('[data-sort=main][data-col='+col+']').evaluate(n=>n.closest('th').getAttribute('aria-sort'))==='none',false);}
+ for(const col of ['record','related','qms','implementation','progress','due','action']){await page.locator('[data-sort=main][data-col='+col+']').click();assert.equal(await page.locator('[data-sort=main][data-col='+col+']').evaluate(n=>n.closest('th').getAttribute('aria-sort'))==='none',false);}
  await page.locator('[data-action=reset-table]').click();
  await page.locator('[data-action=queue][data-value=approval]').click();assert.equal(await page.locator('.cd-change-table tbody tr').count(),1);assert.equal(await page.locator('.cd-record[data-action=change]').textContent(),'DEMO-CHG-101');
- for(const col of ['country','work','due'])await page.locator('[data-sort=country][data-col='+col+']').click();await page.locator('[data-filter-toggle=country][data-col=country]').click();await page.locator('[data-table-filter=country][data-col=country]').fill('France');assert.equal(await page.locator('.cd-countries tbody tr').count(),1);assert.match(await page.locator('.cd-evidence h3').textContent(),/France/);await page.locator('[data-table-filter=country][data-col=country]').fill('');await page.locator('[data-action=country][data-value=germany]').click();assert.match(await page.locator('.cd-evidence').textContent(),/Completed/);assert.match(await page.locator('.cd-evidence').textContent(),/Follow up authority approval/);
+ for(const col of ['country','work','due'])await page.locator('[data-sort=country][data-col='+col+']').click();await page.locator('[data-filter-toggle=country][data-col=country]').click();await page.locator('[data-table-filter=country][data-col=country]').fill('France');assert.equal(await page.locator('.cd-countries tbody tr').count(),1);assert.match(await page.locator('.cd-evidence > h3').textContent(),/France/);await page.locator('[data-table-filter=country][data-col=country]').fill('');await page.locator('[data-action=country][data-value=germany]').click();assert.match(await page.locator('.cd-evidence').textContent(),/Completed/);assert.match(await page.locator('.cd-evidence').textContent(),/Follow up authority approval/);
  await page.locator('[data-filter=site]').selectOption('ADJ');assert.match(await page.locator('.cd-change-table').textContent(),/No changes match/);
  await page.locator('[data-action=reset]').click();await page.locator('[data-filter=site]').selectOption('ADK');const state=await page.evaluate(()=>dashboardHarness.state('first'));
  await page.evaluate(()=>dashboardHarness.send('first',[],{type:4,width:736,height:900,noDataView:true}));assert.deepEqual(await page.evaluate(()=>dashboardHarness.state('first')),state,'resize preserves filter and selection');
@@ -147,7 +148,7 @@ async function run({packaged}={}){
  await page.locator('[data-graph-search]').fill('DEMO-SUB-101-IT');assert.equal(await page.locator('.cd-graph-node').count(),6);assert.equal(await page.locator('.cd-graph-lines path').count(),5);
  await page.locator('[data-graph-search]').fill('NO-SUCH-ID');assert.equal(await page.locator('.cd-graph-node').count(),0);assert.match(await page.locator('.cd-graph-column').first().textContent(),/No matching items/);await page.locator('[data-graph-action=reset-search]').click();await page.locator('[data-graph-mode=list]').click();assert.equal(await page.locator('.cd-related-grid [data-node]').count(),14);
  await page.locator('[data-graph-mode=diagram]').click();await page.getByRole('button',{name:'Select submission DEMO-SUB-101-DE',exact:true}).focus();await page.keyboard.press('Enter');assert.match(await page.locator('.cd-graph-selection strong').textContent(),/DEMO-SUB-101-DE/);
- await page.locator('[data-action=country][data-value=france]').click();assert.equal(await page.locator('.cd-related-records').evaluate(n=>n.open),true,'diagram stays open while selecting country evidence');assert.match(await page.locator('.cd-evidence h3').textContent(),/France/);assert.deepEqual(await page.locator('.cd-graph-node[data-active=true] [data-node]').evaluateAll(ns=>ns.map(n=>JSON.parse(n.dataset.node)[1]).sort()),['DEMO-APP-101-FR','DEMO-CHG-101','DEMO-EVT-101','DEMO-RO-101-FR','DEMO-SUB-101-FR'].sort(),'country selection replaces the unrelated Germany branch');
+ await page.locator('[data-action=country][data-value=france]').click();assert.equal(await page.locator('.cd-related-records').evaluate(n=>n.open),true,'diagram stays open while selecting country evidence');assert.match(await page.locator('.cd-evidence > h3').textContent(),/France/);assert.deepEqual(await page.locator('.cd-graph-node[data-active=true] [data-node]').evaluateAll(ns=>ns.map(n=>JSON.parse(n.dataset.node)[1]).sort()),['DEMO-APP-101-FR','DEMO-CHG-101','DEMO-EVT-101','DEMO-RO-101-FR','DEMO-SUB-101-FR'].sort(),'country selection replaces the unrelated Germany branch');
  await page.locator('.cd-related-records').evaluate(n=>n.open=false);
  await page.locator('[data-theme]').selectOption('light');await page.locator('#first .change-dashboard').evaluate(n=>n.scrollTop=0);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(artifacts,'preview-light.png')});
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>dashboardHarness.send('first',[],{type:4,width:390,height:844,noDataView:true}));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'narrow viewport avoids page overflow');await page.locator('#first .change-dashboard').evaluate(n=>n.scrollTop=0);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(artifacts,'preview-compact.png')});
@@ -207,6 +208,8 @@ async function run({packaged}={}){
  await require('./resize-browser-checks.cjs').runChecks(page,demoRows);
  await require('./search-browser-checks.cjs').runChecks(page,demoRows);
  await require('./readability-browser-checks.cjs').runChecks(page,demoRows,artifacts);
+ await require('./event-fields-browser-checks.cjs').runChecks(page,demoRows,artifacts);
+ await require('./release-preview-browser-checks.cjs').runChecks(page,artifacts);
  await require("./ui-browser-checks.cjs").runChecks(page,demoRows);
  await require('./audit-browser-test.cjs').runChecks(page,demoRows,largeRows);
  const touch=await browser.newPage({viewport:{width:800,height:900},isMobile:true,hasTouch:true});touch.on('pageerror',e=>errors.push(e.message));await touch.clock.install({time:new Date('2026-11-10T12:00:00Z')});await touch.goto('http://127.0.0.1:'+server.address().port);await touch.evaluate(()=>dashboardHarness.create('touch'));await touch.evaluate(rows=>dashboardHarness.send('touch',rows,{width:800,height:900}),demoRows);await touch.locator('[data-action=related][data-value=DEMO-EVT-101][data-kind=application]').click();
