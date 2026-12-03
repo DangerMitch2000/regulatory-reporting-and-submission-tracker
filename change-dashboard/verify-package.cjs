@@ -2,15 +2,15 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const {dependency} = require('./test-tools.cjs');
 (async () => {
   const dir = path.join(__dirname, 'powerbi/dist');
-  const packages = fs.readdirSync(dir).filter(name => name.endsWith('.pbiviz'));
-  assert.equal(packages.length, 1, 'Only one Change Dashboard package should be built');
+  const packages = fs.readdirSync(dir).filter(name => name.endsWith('.1.10.0.0.pbiviz'));
+  assert.equal(packages.length, 1, 'One exact 1.10.0.0 Change Dashboard package should be built');
   const zip = await dependency('jszip').loadAsync(fs.readFileSync(path.join(dir, packages[0])));
   const manifest = JSON.parse(await zip.file('package.json').async('string'));
   const resource = manifest.resources.find(entry => entry.file.endsWith('.pbiviz.json'));
   const pkg = JSON.parse(await zip.file(resource.file).async('string'));
   const {roles} = await import('./logic.mjs');
   assert.equal(pkg.visual.guid, 'changeDashboardF91D534685234516AE47CF62295ED804');
-  assert.equal(pkg.visual.version, '1.9.1.0');
+  assert.equal(pkg.visual.version, '1.10.0.0');
   assert.equal(pkg.visual.displayName, 'Change Dashboard');
   assert.equal(pkg.apiVersion, '5.11.0');
   assert.deepEqual(pkg.capabilities.dataRoles.map(role => role.name), roles);

@@ -1,4 +1,14 @@
-# Change Dashboard 1.9.1 — Wallace Sans typography
+# Change Dashboard 1.10.0 — clearer, simpler presentation
+
+- Keeps Dark as the default, with brighter accents for summaries, statuses and selected rows; Light remains available.
+- Improves text size and contrast across filters, tables, evidence and record counts.
+- Keeps Worklist/Loaded totals concise, with full record coverage and counting guidance available on expansion.
+- Removes repetitive row text and empty-field clutter while retaining both planning dates and full source details.
+- Preserves linked diagrams, country evidence, search/filter/sort controls, copying, exports and all 70 field roles.
+
+Import **change-dashboard-1.10.0.0.pbiviz**, replacing the existing visual. No field remapping is required. Calculations and counting rules are unchanged.
+
+## Change Dashboard 1.9.1 — Wallace Sans typography
 
 - Main title uses Wallace Sans Light at weight 300, followed by Wallace Sans.
 - Body text, diagrams, controls, notices, details and copy/export panels use Wallace Sans.

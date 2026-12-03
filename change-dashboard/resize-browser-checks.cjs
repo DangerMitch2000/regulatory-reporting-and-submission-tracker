@@ -12,7 +12,7 @@ async function runChecks(page,demoRows){
  });
  try{
   await page.setViewportSize({width:1280,height:1000});await page.evaluate(({id,row})=>dashboardHarness.send(id,[row],{width:900,height:600}),{id,row});
-  await scope.locator('.cd-record[data-action=change]').click();
+  await scope.locator('.cd-record[data-action=change]').click();await scope.locator('.cd-milestone-dates').evaluateAll(ns=>ns.forEach(n=>n.open=true));
   for(const width of [390,700,900,1400,1920]){
    const captures=[];
    for(const browserWidth of [width,2560]){

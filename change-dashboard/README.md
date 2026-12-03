@@ -1,10 +1,22 @@
-# Change Dashboard 1.9.1
+# Change Dashboard 1.10.0
 
-[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.9.1/change-dashboard-1.9.1.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.9.1)
+[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.10.0/change-dashboard-1.10.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.10.0)
 
 A separate daily worklist with **Event (default), Change ID and Application views**, preserving the Regulatory Tracker's existing **69 field roles** and adding one optional **Commercial region** role. Filter by manufacturing site, product, business unit, commercial region, country and record state. Select a summary count, an event/change/application, then a country to inspect the evidence and linked source records. The existing Tracker and Registration Coverage Map remain separate visuals.
 
-**Preview release:** package version **1.9.1.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+**Preview release:** package version **1.10.0.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+
+## Readability update in 1.10.0
+
+The dashboard keeps **Dark** as the default, with brighter colour accents, clearer row selection and larger table/control text. **Light** remains available. The title still uses Wallace Sans Light and body text uses Wallace Sans with the existing fallbacks.
+
+- A shorter header keeps search, the current Worklist count, Loaded count, as-of reference and theme accessible. Expand record coverage for distinct Change ID, Event, Application, RO, Submission and Registration totals.
+- Three summary cards highlight dispatch, submission and approval work. Counting explanations and filter-scope guidance are available in a collapsed help section rather than repeated above the list.
+- The main list prioritises the record/product, linked counts, planning dates, approval progress, next due date and next action. Repeated blank-field labels are reduced; full source context remains in Details and exports.
+- Change implementation and event planned completion remain separate dates. Missing, unmapped, invalid and conflicting values remain distinguishable; no fallback is presented as the other date type.
+- Country evidence and the related-record diagram retain their existing linked selection, state colours and review information. Sorting, search, filters, copying and exports are unchanged.
+
+Replace the existing visual with **change-dashboard-1.10.0.0.pbiviz**. All **70 field roles**, the visual identity, Event startup grouping, **Business unit = ID**, date rules and distinct counting rules are retained. Dark is the default for a fresh visual instance; a theme selected during use is retained through refresh and resizing.
 
 ## Typography in 1.9.1
 
@@ -20,7 +32,7 @@ Use **Search dashboard** beneath the title to find events, changes or applicatio
 - Results update after a brief typing pause; Enter applies immediately. **Clear search** or Escape in the search box removes only the query. **Clear filters** also removes it. **Reset table** keeps the query while resetting table sorting and column filters.
 - Search text survives data refresh, resizing and switching View by. It starts blank on a fresh instance, with the existing **Business unit = ID** default. The header wraps on narrow visuals and retains readable text.
 
-Import **change-dashboard-1.9.1.0.pbiviz**, replacing the existing Change Dashboard. The visual identity and all 70 field roles are unchanged; no field remapping is required.
+Import **change-dashboard-1.10.0.0.pbiviz**, replacing the existing Change Dashboard. The visual identity and all 70 field roles are unchanged; no field remapping is required.
 
 ## Diagrams, filter menus and resizing in 1.8.0
 
@@ -70,7 +82,7 @@ Validation covers the real visual lifecycle and packaged browser runtime, long s
 ## Install and map existing fields
 
 1. Download the `.pbiviz` above. In Power BI Desktop, use **Visualizations (…) → Import a visual from a file**.
-2. For an existing Change Dashboard, confirm replacement on import: its visual identity and all 69 existing field roles are unchanged. Add your separate Commercial region source column to the new **Commercial region** well (CommercialRegion). This is the only new mapping; it does not use Registration region or a country-to-region lookup. For a new instance, map the same source columns used in the Tracker into the matching named wells; Power BI does not automatically copy another visual's mappings.
+2. For an existing Change Dashboard, confirm replacement on import: its visual identity and all 70 field roles are unchanged. No remapping is required for 1.10.0. If Commercial region is not yet mapped, use your separate source column in **Commercial region** (CommercialRegion); it does not use Registration region or a country-to-region lookup. For a new instance, map the same source columns used in the Tracker into the matching named wells; Power BI does not automatically copy another visual's mappings.
 3. Map **EventName** for Event view, **AppID** for Application view and **ChangeID** for Change ID view. Each view works independently of the other parent IDs. If EventName is unmapped on first load, the visual starts with the available Application or Change ID mapping. Include the country/RO and filing identifiers below. Add status and date evidence before interpreting the action counts. Keep identifiers as text; select **Don't summarize** and raw date columns, not date hierarchies.
 4. Validate a few known changes against Velocity, including a pending country, an overdue dispatch, a submitted filing and an approved registration. Save and publish your report as usual.
 
