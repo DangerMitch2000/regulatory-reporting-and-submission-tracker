@@ -33,13 +33,24 @@ export function mountFilterMenus(root){
   if(a.bottom<=b.top||a.top>=b.bottom||b.right-b.left<30||b.bottom-b.top<30)return close();
   const w=Math.min(Math.max(anchor.offsetWidth,multi?310:280),(b.right-b.left-2*insetX)/sx);
   const left=Math.max(b.left+insetX,Math.min(a.left,b.right-insetX-w*sx));
+  menu.style.width=w+'px';
+  // Touch-sized search/tools/actions need more room than the old fixed 180px
+  // threshold. Reserve the measured controls and one readable option.
+  const chrome=[...menu.children].filter(child=>child!==list).reduce((sum,child)=>{const style=win.getComputedStyle(child);return sum+child.getBoundingClientRect().height/sy+(parseFloat(style.marginTop)||0)+(parseFloat(style.marginBottom)||0);},menu.clientTop*2);
+  const optionHeight=list?.firstElementChild?.getBoundingClientRect().height/sy||32,listStyle=win.getComputedStyle(list);
+  const minimum=Math.min(360,Math.max(180,chrome+optionHeight+(parseFloat(listStyle.paddingTop)||0)+(parseFloat(listStyle.paddingBottom)||0)));
   const below=Math.max(0,(b.bottom-a.bottom-gap)/sy),above=Math.max(0,(a.top-b.top-gap)/sy);
-  const upwards=below<180&&above>below,available=upwards?above:below,maxHeight=Math.max(0,Math.min(360,available));
-  menu.style.width=w+'px';menu.style.maxHeight=maxHeight+'px';
+  const upwards=below<minimum&&above>below,overlay=Math.max(above,below)<minimum;
+  const available=overlay?(b.bottom-b.top-2*gap)/sy:upwards?above:below,maxHeight=Math.max(0,Math.min(360,available));
+  menu.style.maxHeight=maxHeight+'px';
+  menu.dataset.scrollBody=String(maxHeight<chrome+optionHeight);
   menu.style.left=((left-p.left)/sx-parent.clientLeft+parent.scrollLeft)+'px';
-  menu.style.top=((upwards?a.top-gap:a.bottom+gap)-p.top)/sy-parent.clientTop+parent.scrollTop+'px';
-  menu.style.transform=upwards?'translateY(-100%)':'';
-  menu.dataset.direction=upwards?'up':'down';
+  // When neither side fits, overlap the trigger inside the visible host instead
+  // of clipping Apply/Cancel or scrolling the report to make space.
+  const top=overlay?Math.max(b.top+gap,Math.min(a.bottom+gap,b.bottom-gap-maxHeight*sy)):upwards?a.top-gap:a.bottom+gap;
+  menu.style.top=(top-p.top)/sy-parent.clientTop+parent.scrollTop+'px';
+  menu.style.transform=!overlay&&upwards?'translateY(-100%)':'';
+  menu.dataset.direction=overlay?'overlay':upwards?'up':'down';
  }
  function setActive(index){
   active=shown.length?Math.max(0,Math.min(index,shown.length-1)):-1;

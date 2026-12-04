@@ -1,10 +1,16 @@
-# Change Dashboard 1.13.0
+# Change Dashboard 1.13.1
 
-[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.13.0/change-dashboard-1.13.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.13.0)
+[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.13.1/change-dashboard-1.13.1.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.13.1)
 
 A separate daily worklist with **Event (default), Change ID, Application, RO, Submission and Registration views**, reusing the Regulatory Tracker's existing fields with optional **Commercial region**, **Event subtype** and **Event description** fields (**72 roles** in total). Filter by manufacturing site, product, catalog code, business unit, commercial region, country, record state and event subtype. Select a summary count, a record, then a country to inspect the evidence and linked source records. The existing Tracker and Registration Coverage Map remain separate visuals.
 
-**Preview release:** package version **1.13.0.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+**Preview release:** package version **1.13.1.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+
+## Compact visible filters in 1.13.1
+
+All eight data filters now stay visible beside **View by** in a compact top strip. Short labels and selection summaries save space; full field names remain in tooltips and accessible labels, and menus show the complete values. The strip fits one row on wide visuals and wraps on narrower ones, with readable text and larger touch targets.
+
+The filter-collapse button and separate selection-summary line are removed. Multi-selection, the ID business-unit default, subtype defaults and all six record views are unchanged. Replace the existing visual with **change-dashboard-1.13.1.0.pbiviz**; no field remapping is needed.
 
 ## Six record views in 1.13.0
 

@@ -1,4 +1,15 @@
-# Change Dashboard 1.13.0 — six record views
+# Change Dashboard 1.13.1 — compact visible filters
+
+- Keeps all eight filters visible in a compact top strip beside View by.
+- Uses short labels and selection summaries, with full names in tooltips and complete values in the menus.
+- Wraps controls on narrow visuals while preserving readable text and touch targets.
+- Keeps dropdown actions accessible when the visual is short or only partly visible.
+- Removes the collapse button and redundant filter-summary line.
+- Preserves all six views, multi-selection, default selections and the existing 72 field mappings.
+
+Import **change-dashboard-1.13.1.0.pbiviz**, replacing the existing visual.
+
+## Change Dashboard 1.13.0 — six record views
 
 - Adds RO, Submission and Registration to View by, with one record type selected at a time.
 - Uses each type's own ID and state for rows, counts and filtering.
