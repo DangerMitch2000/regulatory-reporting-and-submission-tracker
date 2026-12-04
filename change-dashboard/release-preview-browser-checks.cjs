@@ -17,6 +17,9 @@ async function runChecks(page,artifacts){
    const text=await scope.locator('.cd-change-table').textContent();assert.match(text,/Update|update|transfer/,'Preview contains human-readable fictional descriptions');assert.doesNotMatch(text,/FIELD-EVENT|onerror=|Broken-path/,'Technical stress fixtures are excluded from release screenshots');
    await scope.locator('.change-dashboard-host').screenshot({path:path.join(artifacts,'preview-'+theme+'.png')});
   }
+  await scope.locator('[data-theme]').selectOption('dark');const description=scope.locator('[data-action=description][data-value=DEMO-EVT-103]');await description.click();
+  assert.equal(await description.getAttribute('aria-expanded'),'true');assert(await scope.locator('.cd-description-row[data-description-for=DEMO-EVT-103] .cd-full-description').isVisible(),'Release preview shows the new full-width reading view');
+  await top();await paint();await scope.locator('.change-dashboard-host').screenshot({path:path.join(artifacts,'preview-description.png')});await description.click();
   await scope.locator('[data-theme]').selectOption('dark');await page.setViewportSize({width:500,height:900});await resize(500,650);await top();await paint();
   await scope.locator('.change-dashboard-host').screenshot({path:path.join(artifacts,'preview-compact.png')});
   await page.setViewportSize({width:1280,height:1100});await resize(1280,1000);
@@ -25,6 +28,6 @@ async function runChecks(page,artifacts){
   assert(await linked.locator('.cd-full-description').isVisible());assert.match(await linked.textContent(),/multilingual carton artwork/,'Linked submission preview shows its exact event description');
   await scope.locator('.cd-detail').scrollIntoViewIfNeeded();await paint();await scope.locator('.cd-detail').screenshot({path:path.join(artifacts,'preview-relationships.png')});
  }finally{await page.evaluate(async id=>{const r=dashboardHarness.instances[id];r.visual.destroy();await r.visual.queue;r.element.remove();delete dashboardHarness.instances[id];},id);await page.setViewportSize({width:1280,height:1000});}
- console.log('PASS release previews: mapped Catalog/Subtype filters, separate QMS references and readable event/submission descriptions in Dark, Light, compact and relationship screenshots.');
+ console.log('PASS release previews: mapped filters/QMS, readable descriptions, full-width description expansion, Dark/Light, compact and relationship screenshots.');
 }
 module.exports={runChecks};

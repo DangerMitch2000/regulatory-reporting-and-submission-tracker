@@ -1,3 +1,4 @@
+const {setFilter,selectedFilter,openFilters}=require('./browser-filter-helpers.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {dependency}=require('./test-tools.cjs');
 const artifacts=path.join(__dirname,'.test-artifacts');
@@ -7,7 +8,7 @@ async function businessUnitChecks(page,demoRows){
  const scope=page.locator('#unit-default'),unit=scope.locator('[data-filter=unit]');
  const rows=['ID','Other'].map(bu=>({...demoRows[0],BusinessUnit:bu,ChangeID:'UNIT-CHANGE-'+bu,EventName:'UNIT-EVENT-'+bu,AppID:'UNIT-APP-'+bu,ROID:'UNIT-RO-'+bu,SubID:'UNIT-SUB-'+bu}));
  const shown=()=>scope.locator('.cd-record[data-action=change]').allTextContents();
- const assertUnit=async(expected,message)=>{assert.equal(await unit.inputValue(),expected,message);assert.equal(await page.evaluate(()=>dashboardHarness.state('unit-default').unit),expected,message);};
+ const assertUnit=async(expected,message)=>{const values=expected==='all'?[]:[expected];assert.deepEqual(await selectedFilter(unit),values,message);assert.deepEqual(await page.evaluate(()=>dashboardHarness.state('unit-default').unit),values,message);};
  await page.evaluate(()=>dashboardHarness.send('unit-default',[],{noDataView:true}));
  await assertUnit('ID','an empty initial delivery retains and visibly selects ID');
  await page.evaluate(()=>dashboardHarness.send('unit-default',[]));
@@ -26,13 +27,13 @@ async function businessUnitChecks(page,demoRows){
  assert.deepEqual(await page.evaluate(()=>dashboardHarness.state('unit-default')),initial,'resize preserves the ID filter and selection');
  await scope.locator('[data-group]').selectOption('change');await assertUnit('ID','grouping preserves ID');assert.deepEqual(await shown(),['UNIT-CHANGE-ID']);
  await scope.locator('[data-group]').selectOption('event');
- await unit.selectOption('all');assert.deepEqual((await shown()).sort(),['UNIT-EVENT-ID','UNIT-EVENT-Other']);
+ await setFilter(unit,'all');assert.deepEqual((await shown()).sort(),['UNIT-EVENT-ID','UNIT-EVENT-Other']);
  await page.evaluate(rows=>dashboardHarness.send('unit-default',rows,{segment:true}),rows.slice(1));
  await assertUnit('all','explicit All survives partial refresh');
  await page.evaluate(rows=>dashboardHarness.send('unit-default',rows),rows);await assertUnit('all','explicit All survives full refresh');
  await scope.locator('[data-group]').selectOption('application');await assertUnit('all','grouping preserves explicit All');
  await page.evaluate(()=>dashboardHarness.send('unit-default',[],{type:4,width:1200,height:1000,noDataView:true}));await assertUnit('all','resize preserves explicit All');
- await scope.locator('[data-group]').selectOption('event');await unit.selectOption('Other');
+ await scope.locator('[data-group]').selectOption('event');await setFilter(unit,'Other');
  await page.evaluate(rows=>dashboardHarness.send('unit-default',rows),rows.slice(0,1));
  await assertUnit('Other','a selected unit absent from refreshed options remains selected and visible');assert.deepEqual(await shown(),[]);
  await page.evaluate(()=>dashboardHarness.send('unit-default',[]));await assertUnit('Other','empty refresh preserves an explicit unit');
@@ -44,10 +45,10 @@ async function businessUnitChecks(page,demoRows){
  await page.evaluate(rows=>dashboardHarness.send('unit-default',rows),rows);await assertUnit('all','refresh after Clear filters does not reapply ID');
  await page.evaluate(()=>dashboardHarness.create('unit-unmapped'));
  await page.evaluate(rows=>dashboardHarness.send('unit-unmapped',rows,{omit:['BusinessUnit']}),rows);
- assert.equal(await page.locator('#unit-unmapped [data-filter=unit]').inputValue(),'all','nonempty data without a BusinessUnit mapping falls back to All');
+ assert.deepEqual(await selectedFilter(page.locator('#unit-unmapped [data-filter=unit]')),['ID'],'An unmapped BusinessUnit retains the saved choice while it cannot apply it');
  assert.equal(await page.locator('#unit-unmapped .cd-record[data-action=change]').count(),2);
  await page.evaluate(rows=>dashboardHarness.send('unit-unmapped',rows),rows);
- assert.equal(await page.locator('#unit-unmapped [data-filter=unit]').inputValue(),'all','restoring the mapping preserves All');
+ assert.deepEqual(await selectedFilter(page.locator('#unit-unmapped [data-filter=unit]')),['ID'],'Restoring the mapping reapplies the saved ID choice');assert.equal(await page.locator('#unit-unmapped .cd-record[data-action=change]').count(),1);
  await page.evaluate(async()=>{for(const id of ['unit-default','unit-unmapped']){dashboardHarness.instances[id].visual.destroy();await dashboardHarness.instances[id].visual.queue;}});
  console.log('PASS business-unit defaults: visible ID startup, mixed/empty/no-ID/partial data, scoped counts, explicit selections, grouping/resize, Clear filters and unmapped fallback.');
 }
@@ -110,6 +111,9 @@ async function run({packaged,checks}={}){
  const server=http.createServer((req,res)=>{if(req.url==='/runtime.js')res.writeHead(200,{'Content-Type':'text/javascript'}).end(script);else if(req.url==='/')res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}'+css+'</style></head><body><script src="/runtime.js"></script></body></html>');else res.writeHead(404).end();});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
  try{const channel=process.env.CHANGE_BROWSER_CHANNEL||(process.platform==='win32'?'msedge':undefined);browser=await dependency('@playwright/test').chromium.launch({headless:true,...(channel?{channel}:{})});const page=await browser.newPage({viewport:{width:1280,height:1000},timezoneId:'Europe/Dublin'});await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('Clipboard unavailable in test');}},configurable:true}));await page.clock.install({time:new Date('2026-11-10T12:00:00Z')});const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:'))external.push(r.url());});await page.goto('http://127.0.0.1:'+server.address().port);
  if(checks==='event-fields'){await require('./event-fields-browser-checks.cjs').runChecks(page,demoRows,artifacts);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
+ if(checks==='description'){await require('./description-browser-checks.cjs').runChecks(page,demoRows);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
+ if(checks==='readability'){await require('./readability-browser-checks.cjs').runChecks(page,demoRows,artifacts);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
+ if(checks==='compact-filters'){await require('./compact-filters-browser-checks.cjs').runChecks(page,demoRows);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
  await page.evaluate(()=>dashboardHarness.create('first'));await page.evaluate(rows=>dashboardHarness.send('first',rows,{segment:true}),demoRows.slice(0,1));assert.deepEqual(await page.evaluate(()=>dashboardHarness.instances.first.calls),[{aggregate:true,visible:3}]);
  await page.evaluate(rows=>dashboardHarness.send('first',rows),demoRows);assert.equal(await page.locator('[data-group]').inputValue(),'event');assert.deepEqual(await page.evaluate(()=>dashboardHarness.metrics('first')),[2,2,1]);await page.locator('[data-group]').selectOption('change');assert.deepEqual(await page.evaluate(()=>dashboardHarness.metrics('first')),[1,2,1]);
  assert.equal(await page.locator('[data-theme]').inputValue(),'dark','Dashboards retain the requested Dark default');
@@ -125,8 +129,8 @@ async function run({packaged,checks}={}){
  await page.locator('[data-action=reset-table]').click();
  await page.locator('[data-action=queue][data-value=approval]').click();assert.equal(await page.locator('.cd-change-table tbody tr').count(),1);assert.equal(await page.locator('.cd-record[data-action=change]').textContent(),'DEMO-CHG-101');
  for(const col of ['country','work','due'])await page.locator('[data-sort=country][data-col='+col+']').click();await page.locator('[data-filter-toggle=country][data-col=country]').click();await page.locator('[data-table-filter=country][data-col=country]').fill('France');assert.equal(await page.locator('.cd-countries tbody tr').count(),1);assert.match(await page.locator('.cd-evidence > h3').textContent(),/France/);await page.locator('[data-table-filter=country][data-col=country]').fill('');await page.locator('[data-action=country][data-value=germany]').click();assert.match(await page.locator('.cd-evidence').textContent(),/Completed/);assert.match(await page.locator('.cd-evidence').textContent(),/Follow up authority approval/);
- await page.locator('[data-filter=site]').selectOption('ADJ');assert.match(await page.locator('.cd-change-table').textContent(),/No changes match/);
- await page.locator('[data-action=reset]').click();await page.locator('[data-filter=site]').selectOption('ADK');const state=await page.evaluate(()=>dashboardHarness.state('first'));
+ await setFilter(page.locator('[data-filter=site]'),'ADJ');assert.match(await page.locator('.cd-change-table').textContent(),/No changes match/);
+ await page.locator('[data-action=reset]').click();await setFilter(page.locator('[data-filter=site]'),'ADK');const state=await page.evaluate(()=>dashboardHarness.state('first'));
  await page.evaluate(()=>dashboardHarness.send('first',[],{type:4,width:736,height:900,noDataView:true}));assert.deepEqual(await page.evaluate(()=>dashboardHarness.state('first')),state,'resize preserves filter and selection');
  await page.locator('[data-action=copy]').click();await page.locator('.cd-copybox textarea').waitFor({state:'visible'});assert.equal(await page.locator('.cd-copybox textarea').inputValue(),'DEMO-CHG-103\nDEMO-CHG-101');await page.locator('[data-action=close-copy]').click();
  await page.locator('[data-action=export]').click();assert.equal(await page.evaluate(()=>dashboardHarness.instances.first.exports.length),1);
@@ -162,7 +166,7 @@ async function run({packaged,checks}={}){
  {...regionBase,EventName:'NO-REGION',ChangeID:'',ChangePlannedImplementation:'',Country:'Brazil',CommercialRegion:'',AppID:'REG-APP-BR',ROID:'REG-RO-BR',SubID:'REG-SUB-BR'}];
  await page.evaluate(rows=>dashboardHarness.send('second',rows),regionRows);
  assert.equal(await page.locator('#second [data-filter=region]').isEnabled(),true);
- await page.locator('#second [data-filter=region]').selectOption('Europe');
+ await setFilter(page.locator('#second [data-filter=region]'),'Europe');
  assert.equal(await page.locator('#second .cd-change-table tbody tr').count(),1);assert.equal(await page.locator('#second .cd-countries tbody tr').count(),1);
  assert.match(await page.locator('#second .cd-countries').textContent(),/France/);assert.doesNotMatch(await page.locator('#second .cd-countries').textContent(),/Japan/);
  assert.match(await page.locator('#second .cd-coverage').first().textContent(),/Events 1.*Apps 1.*ROs 1.*Subs 1/);assert.match(await page.locator('#second .cd-coverage').last().textContent(),/Events 2.*Apps 3.*ROs 3.*Subs 3/);
@@ -174,9 +178,9 @@ async function run({packaged,checks}={}){
  await page.locator('#second [data-filter-toggle=main][data-col=related]').click();await page.locator('#second [data-table-filter=main][data-col=related]').fill('REGION-CHANGE');assert.equal(await page.locator('#second .cd-record[data-action=change]').textContent(),'REGION-EVENT');
  await page.locator('#second [data-action=reset-table]').click();assert.equal(await page.locator('#second [data-filter=region]').inputValue(),'Europe');
  await page.locator('#second [data-filter-toggle=main][data-col=implementation]').click();await page.locator('#second [data-table-filter=main][data-col=implementation]').fill('Feb 2027');assert.equal(await page.locator('#second .cd-change-table tbody tr').count(),1);
- await page.locator('#second [data-action=reset-table]').click();await page.locator('#second [data-filter=region]').selectOption('APAC');assert.match(await page.locator('#second .cd-countries').textContent(),/Japan/);
- await page.locator('#second [data-filter=region]').selectOption('__not_recorded__');assert.equal(await page.locator('#second .cd-record[data-action=change]').textContent(),'NO-REGION');assert.match(await page.locator('#second .cd-implementation [data-planning-source=ChangePlannedImplementation]').getAttribute('title'),/Not recorded/);
- await page.locator('#second [data-action=reset]').click();assert.equal(await page.locator('#second [data-filter=region]').inputValue(),'all');
+ await page.locator('#second [data-action=reset-table]').click();await setFilter(page.locator('#second [data-filter=region]'),'APAC');assert.match(await page.locator('#second .cd-countries').textContent(),/Japan/);
+ await setFilter(page.locator('#second [data-filter=region]'),'__not_recorded__');assert.equal(await page.locator('#second .cd-record[data-action=change]').textContent(),'NO-REGION');assert.match(await page.locator('#second .cd-implementation [data-planning-source=ChangePlannedImplementation]').getAttribute('title'),/Not recorded/);
+ await page.locator('#second [data-action=reset]').click();assert.deepEqual(await selectedFilter(page.locator('#second [data-filter=region]')),[]);
  await page.locator('#second [data-group]').selectOption('application');await page.locator('#second [data-action=change][data-value=REG-APP-FR]').click();await page.locator('#second [data-action=copy-linked]').click();assert.match(await page.locator('#second .cd-copybox textarea').inputValue(),/Event IDs: REGION-EVENT/);await page.locator('#second [data-action=close-copy]').click();await page.locator('#second [data-group]').selectOption('event');
  await page.evaluate(rows=>dashboardHarness.send('second',rows,{omit:['CommercialRegion']}),regionRows);assert.equal(await page.locator('#second [data-filter=region]').isEnabled(),false);assert.equal(await page.locator('#second .cd-record[data-action=change]').count(),2);
  await page.evaluate(rows=>dashboardHarness.send('second',rows),largeRows());assert.equal(await page.locator('#second .cd-change-table tbody tr').count(),30,'bounded rows for 10,000 submissions');assert.deepEqual(await page.evaluate(()=>dashboardHarness.metrics('second')),[2500,0,0]);
@@ -205,16 +209,18 @@ async function run({packaged,checks}={}){
  await require('./related-space-browser-checks.cjs').runChecks(page,demoRows);
  await require('./main-selection-browser-checks.cjs').runChecks(page,demoRows);
  await require('./filter-menu-browser-checks.cjs').runChecks(page,demoRows);
+ await require('./compact-filters-browser-checks.cjs').runChecks(page,demoRows);
  await require('./resize-browser-checks.cjs').runChecks(page,demoRows);
  await require('./search-browser-checks.cjs').runChecks(page,demoRows);
  await require('./readability-browser-checks.cjs').runChecks(page,demoRows,artifacts);
  await require('./event-fields-browser-checks.cjs').runChecks(page,demoRows,artifacts);
+ await require('./description-browser-checks.cjs').runChecks(page,demoRows);
  await require('./release-preview-browser-checks.cjs').runChecks(page,artifacts);
  await require("./ui-browser-checks.cjs").runChecks(page,demoRows);
  await require('./audit-browser-test.cjs').runChecks(page,demoRows,largeRows);
  const touch=await browser.newPage({viewport:{width:800,height:900},isMobile:true,hasTouch:true});touch.on('pageerror',e=>errors.push(e.message));await touch.clock.install({time:new Date('2026-11-10T12:00:00Z')});await touch.goto('http://127.0.0.1:'+server.address().port);await touch.evaluate(()=>dashboardHarness.create('touch'));await touch.evaluate(rows=>dashboardHarness.send('touch',rows,{width:800,height:900}),demoRows);await touch.locator('[data-action=related][data-value=DEMO-EVT-101][data-kind=application]').click();
  const shortControls=await touch.locator('button,select,input[type=search]').evaluateAll(ns=>ns.filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height<43.5).map(n=>({label:n.textContent.trim()||n.getAttribute('aria-label'),className:n.className,height:n.getBoundingClientRect().height})));assert.deepEqual(shortControls,[],'compact layout retains touch control height');
- assert(await touch.evaluate(()=>matchMedia('(pointer: coarse)').matches));const sizes=await touch.locator('.cd-graph-node').evaluateAll(ns=>ns.map(n=>({kind:n.closest('[data-related-kind]').dataset.relatedKind,top:n.offsetTop,height:n.getBoundingClientRect().height,button:n.querySelector('button').getBoundingClientRect().height})));assert(sizes.every(n=>n.height>=44&&Math.abs(n.button-n.height)<0.1),JSON.stringify(sizes));for(const kind of new Set(sizes.map(n=>n.kind))){const col=sizes.filter(n=>n.kind===kind).sort((a,b)=>a.top-b.top);for(let i=1;i<col.length;i++)assert(col[i].top-col[i-1].top>=col[i-1].height,'touch graph nodes do not overlap');}await touch.close();
+ assert(await touch.evaluate(()=>matchMedia('(pointer: coarse)').matches));const sizes=await touch.locator('.cd-graph-node').evaluateAll(ns=>ns.map(n=>({kind:n.closest('[data-related-kind]').dataset.relatedKind,top:n.offsetTop,height:n.getBoundingClientRect().height,button:n.querySelector('button').getBoundingClientRect().height})));assert(sizes.every(n=>n.height>=44&&Math.abs(n.button-n.height)<0.1),JSON.stringify(sizes));for(const kind of new Set(sizes.map(n=>n.kind))){const col=sizes.filter(n=>n.kind===kind).sort((a,b)=>a.top-b.top);for(let i=1;i<col.length;i++)assert(col[i].top-col[i-1].top>=col[i-1].height,'touch graph nodes do not overlap');}await require('./description-browser-checks.cjs').runTouchChecks(touch,demoRows);await touch.close();
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert(!(await page.evaluate(()=>Object.values(dashboardHarness.instances).flatMap(r=>r.events))).some(x=>x.startsWith('failed')));
  console.log('PASS '+(packaged?'packaged':'source')+' host browser: real Visual lifecycle, accumulated data, controls, dates, 10k pagination, clipboard/export fallback, secure URLs, resize, themes, isolation and destruction.');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}

@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const {openFilters}=require('./browser-filter-helpers.cjs');
 
 /** Visual dimensions, not the containing browser window, determine responsive text/layout. */
 async function runChecks(page,demoRows){
@@ -8,11 +9,11 @@ async function runChecks(page,demoRows){
  const resize=(width,height=600)=>page.evaluate(({id,width,height})=>dashboardHarness.send(id,[],{type:4,width,height,noDataView:true}),{id,width,height});
  const dimensions=()=>scope.evaluate(section=>{
   const host=section.querySelector('.change-dashboard-host'),app=section.querySelector('.change-dashboard'),cs=getComputedStyle(app),style=selector=>getComputedStyle(app.querySelector(selector)),count=selector=>style(selector).gridTemplateColumns.split(' ').filter(Boolean).length;
-  return {font:cs.fontSize,compact:app.dataset.compact,narrow:app.dataset.narrow,headerDirection:style('.cd-header').flexDirection,filterColumns:count('.cd-filters'),countryColumns:count('.cd-country-layout'),evidenceColumns:count('.cd-evidence dl'),bodyPadding:style('.cd-body').padding,hostWidth:host.getBoundingClientRect().width,hostHeight:host.getBoundingClientRect().height,appWidth:app.getBoundingClientRect().width,appHeight:app.getBoundingClientRect().height,outerOverflow:host.scrollWidth-host.clientWidth,appOverflow:app.scrollWidth-app.clientWidth,transform:cs.transform,diagramOpen:app.querySelector('.cd-related-records').open};
+  return {font:cs.fontSize,compact:app.dataset.compact,narrow:app.dataset.narrow,headerDirection:style('.cd-header').flexDirection,filterColumns:count('.cd-filter-panel'),countryColumns:count('.cd-country-layout'),evidenceColumns:count('.cd-evidence dl'),bodyPadding:style('.cd-body').padding,hostWidth:host.getBoundingClientRect().width,hostHeight:host.getBoundingClientRect().height,appWidth:app.getBoundingClientRect().width,appHeight:app.getBoundingClientRect().height,outerOverflow:host.scrollWidth-host.clientWidth,appOverflow:app.scrollWidth-app.clientWidth,transform:cs.transform,diagramOpen:app.querySelector('.cd-related-records').open};
  });
  try{
   await page.setViewportSize({width:1280,height:1000});await page.evaluate(({id,row})=>dashboardHarness.send(id,[row],{width:900,height:600}),{id,row});
-  await scope.locator('.cd-record[data-action=change]').click();await scope.locator('.cd-milestone-dates').evaluateAll(ns=>ns.forEach(n=>n.open=true));
+  await openFilters(scope);await scope.locator('.cd-record[data-action=change]').click();await scope.locator('.cd-milestone-dates').evaluateAll(ns=>ns.forEach(n=>n.open=true));
   for(const width of [390,700,900,1400,1920]){
    const captures=[];
    for(const browserWidth of [width,2560]){
@@ -23,7 +24,7 @@ async function runChecks(page,demoRows){
     assert.equal(result.diagramOpen,true,'Resize preserves the open diagram');assert.equal(await page.evaluate(id=>dashboardHarness.state(id).selected,id),'RESIZE-EVENT','Resize preserves the selected item');
    }
    assert.deepEqual(captures[0],captures[1],'Identical '+width+'px visuals retain text and layout in different browser windows');
-   const result=captures[0];assert.equal(result.filterColumns,width<550?2:width<800?3:5,'Nine filters use readable columns at visual-width breakpoints');assert.equal(result.countryColumns,width<800?1:2,'Country details use the visual-width breakpoint');
+   const result=captures[0];assert.equal(result.filterColumns,width<550?2:width<800?3:4,'Eight filters use readable columns at visual-width breakpoints');assert.equal(result.countryColumns,width<800?1:2,'Country details use the visual-width breakpoint');
    if(width<800)assert.equal(result.evidenceColumns,width<550?2:3,'Narrow evidence fields wrap within the visual');
   }
   await resize(900,300);const short=await dimensions();assert.equal(short.hostHeight,300);assert.equal(short.appHeight,300,'A short visual stays within its host frame');

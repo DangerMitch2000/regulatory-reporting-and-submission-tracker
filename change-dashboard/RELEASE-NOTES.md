@@ -1,4 +1,15 @@
-# Change Dashboard 1.11.0 — event context and multi-select filters
+# Change Dashboard 1.12.0 — compact multi-select filters and descriptions
+
+- Starts with a compact filter bar and active-selection summary; the full filter panel opens on demand.
+- Adds multi-selection to Manufacturing site, Product, Business unit, Commercial region, Country and State, alongside Catalog code and Event subtype.
+- Gives the Event / description column more room without reducing text size.
+- Keeps compact previews and lets full descriptions expand across the main table, with paragraphs and source Event IDs preserved.
+- Keeps record selection, diagrams, counts, filters, search and exports separate from description expansion.
+- Retains all 72 field roles, existing mappings and the dark theme.
+
+Import **change-dashboard-1.12.0.0.pbiviz**, replacing the existing visual. No field remapping is required.
+
+## Change Dashboard 1.11.0 — event context and multi-select filters
 
 - Adds Catalog code multi-selection using the existing CatalogNumber role.
 - Adds Event subtype, initially selecting Product Change Assessment or blank, with All and other subtype choices available.

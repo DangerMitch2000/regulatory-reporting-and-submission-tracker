@@ -285,10 +285,19 @@
 .change-dashboard[data-narrow=true] .cd-metric{min-height:80px}
 @media(pointer:coarse){.change-dashboard .cd-related-count{min-height:44px}}
 
-/* Catalog and event scope use deliberate multi-select drafts without shrinking labels. */
-.change-dashboard .cd-filters{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 10px}
-.change-dashboard[data-compact=true] .cd-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
-.change-dashboard[data-narrow=true] .cd-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Data filters stay compact until opened; each control supports deliberate multi-select drafts. */
+.change-dashboard .cd-filters{display:block}
+.change-dashboard .cd-filter-toolbar{display:flex;align-items:center;gap:8px 14px;min-width:0}
+.change-dashboard .cd-filter-toolbar>label{flex-direction:row;align-items:center;gap:8px;white-space:nowrap;flex:none}
+.change-dashboard .cd-filter-toolbar>label select{width:160px}
+.change-dashboard .cd-filters-toggle{flex:none;min-height:34px}
+.change-dashboard .cd-filter-summary{min-width:0;flex:1;font-size:13px;font-weight:400;color:var(--cd-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.change-dashboard .cd-filter-panel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--cd-line)}
+.change-dashboard[data-compact=true] .cd-filter-panel{grid-template-columns:repeat(3,minmax(0,1fr))}
+.change-dashboard[data-narrow=true] .cd-filter-panel{grid-template-columns:repeat(2,minmax(0,1fr))}
+.change-dashboard[data-narrow=true] .cd-filter-toolbar{flex-wrap:wrap;gap:6px 10px}
+.change-dashboard[data-narrow=true] .cd-filter-toolbar>label select{width:140px}
+.change-dashboard[data-narrow=true] .cd-filter-summary{flex-basis:100%}
 .change-dashboard .cd-multi-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:34px;padding:6px 8px;border:1px solid var(--cd-line);border-radius:6px;background:var(--cd-bg);color:var(--cd-fg);text-align:left;font-size:14px;font-weight:400;line-height:1.3}
 .change-dashboard .cd-multi-trigger>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .change-dashboard .cd-multi-trigger[aria-expanded=true]{border-color:var(--cd-accent)}
@@ -302,16 +311,26 @@
 .change-dashboard .cd-filter-check{display:inline-flex;flex:0 0 16px;align-items:center;justify-content:center;width:16px;height:16px;margin-top:1px;border:1px solid var(--cd-muted);border-radius:3px;font-size:12px;line-height:1;color:var(--cd-bg)}
 .change-dashboard .cd-filter-option[aria-selected=true] .cd-filter-check{background:var(--cd-accent);border-color:var(--cd-accent)}
 
-/* Event descriptions use the existing two-line summary; full text remains in Details. */
+/* Wider two-line Event previews; full descriptions can open within the main table. */
 .change-dashboard .cd-change-table{min-width:1240px;table-layout:fixed}
-.change-dashboard .cd-change-table th:nth-child(1){width:24%}
+.change-dashboard .cd-change-table th:nth-child(1){width:29%}
 .change-dashboard .cd-change-table th:nth-child(2){width:12%}
-.change-dashboard .cd-change-table th:nth-child(3){width:12%}
-.change-dashboard .cd-change-table th:nth-child(4){width:16%}
+.change-dashboard .cd-change-table th:nth-child(3){width:11%}
+.change-dashboard .cd-change-table th:nth-child(4){width:14%}
 .change-dashboard .cd-change-table th:nth-child(5){width:9%}
 .change-dashboard .cd-change-table th:nth-child(6){width:11%}
-.change-dashboard .cd-change-table th:nth-child(7){width:16%}
+.change-dashboard .cd-change-table th:nth-child(7){width:14%}
 .change-dashboard .cd-event-description{white-space:normal;overflow-wrap:anywhere;-webkit-line-clamp:2}
+.change-dashboard .cd-record-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.change-dashboard .cd-change-table tbody tr[data-main-record]:not([data-selected=true]){background:var(--cd-surface)}
+.change-dashboard .cd-change-table tbody tr[data-main-record][data-stripe=even]:not([data-selected=true]){background:color-mix(in srgb,var(--cd-alt) 32%,var(--cd-surface))}
+.change-dashboard .cd-record-heading>.cd-record{min-width:0;flex:0 1 auto}
+.change-dashboard .cd-description-toggle{flex:none;padding:0 3px;border:0;border-bottom:1px dotted var(--cd-accent);background:transparent;color:var(--cd-accent);font-size:13px;font-weight:500;line-height:1.35;min-height:20px;white-space:nowrap}
+.change-dashboard .cd-description-row>td{padding:0!important;background:var(--cd-bg);border-bottom:1px solid var(--cd-line);box-shadow:none!important}
+.change-dashboard .cd-main-event-description{position:sticky;left:0;width:var(--cd-main-visible-width,100%);max-width:100%;padding:12px 14px;border-left:3px solid var(--cd-accent);font-size:14px;cursor:text}
+.change-dashboard .cd-main-event-description h3{margin:0 0 6px;font-size:13px;color:var(--cd-accent);overflow-wrap:anywhere}
+.change-dashboard .cd-main-event-description>section+section{padding-top:10px;margin-top:10px;border-top:1px solid var(--cd-line)}
+.change-dashboard .cd-main-event-description .cd-full-description{display:block;max-height:none;overflow:visible;-webkit-line-clamp:unset;white-space:pre-wrap;overflow-wrap:anywhere}
 .change-dashboard .cd-qms-reference{font-size:13px;overflow-wrap:anywhere;color:var(--cd-accent)}
 .change-dashboard .cd-qms-reference>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .change-dashboard .cd-event-context{padding:0 12px;border-bottom:1px solid var(--cd-line)}
@@ -325,4 +344,4 @@
 .change-dashboard .cd-event-qms strong{color:var(--cd-muted);font-weight:500;margin-right:6px}
 .change-dashboard .cd-submission-event-context{margin-top:6px}
 .change-dashboard .cd-submission-event-context>summary{padding:5px 0;color:var(--cd-accent)}
-@media(pointer:coarse){.change-dashboard .cd-multi-trigger,.change-dashboard .cd-filter-multi-tools button,.change-dashboard .cd-filter-multi-actions button{min-height:44px}}
+@media(pointer:coarse){.change-dashboard .cd-multi-trigger,.change-dashboard .cd-filter-multi-tools button,.change-dashboard .cd-filter-multi-actions button,.change-dashboard .cd-description-toggle,.change-dashboard .cd-filters-toggle,.change-dashboard .cd-filter-toolbar select{min-height:44px}}

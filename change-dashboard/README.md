@@ -1,10 +1,18 @@
-# Change Dashboard 1.11.0
+# Change Dashboard 1.12.0
 
-[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.11.0/change-dashboard-1.11.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.11.0)
+[Download the Power BI visual](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/change-dashboard-v1.12.0/change-dashboard-1.12.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/change-dashboard/preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/change-dashboard-v1.12.0)
 
 A separate daily worklist with **Event (default), Change ID and Application views**, reusing the Regulatory Tracker's existing fields with optional **Commercial region**, **Event subtype** and **Event description** fields (**72 roles** in total). Filter by manufacturing site, product, catalog code, business unit, commercial region, country, record state and event subtype. Select a summary count, an event/change/application, then a country to inspect the evidence and linked source records. The existing Tracker and Registration Coverage Map remain separate visuals.
 
-**Preview release:** package version **1.11.0.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+**Preview release:** package version **1.12.0.0**, API 5.11.0. This visual is not Microsoft-certified. The demo and screenshots use fictional records, fixed as of 09 Nov 2026. Production uses the previous calendar day in Europe/Dublin. This is an as-of reference, **not a measurement of source refresh time**.
+
+## Compact filters and Event descriptions in 1.12.0
+
+The dashboard starts with a compact filter bar. **Filters** opens or hides the controls, and the bar summarises active selections. Manufacturing site, Product, Business unit, Commercial region, Country and record State now support multi-selection alongside Catalog code and Event subtype. Within a filter, any selected value matches; different filters combine. View by and Theme remain single choices. Business unit still starts at **ID**, and Event subtype starts at **Product Change Assessment or blank**. **Clear filters** sets all data filters to All.
+
+The main table gives the Event / description column more width while keeping readable text. Descriptions keep a compact two-line preview. When text is cut off, choose **Read more** beside the Event ID to read the full text directly beneath its record across the table; **Show less** closes it. Paragraphs and source Event IDs remain visible where a parent includes several events.
+
+Expanding a description does not select another record, open the diagram or change counts and filters. The existing Event description mapping is unchanged. Replace the visual with **change-dashboard-1.12.0.0.pbiviz**; all 72 field roles and existing mappings are preserved.
 
 ## Event fields and filters in 1.11.0
 
@@ -224,6 +232,7 @@ cd ..
 node logic-test.mjs
 node search-logic-test.mjs
 node event-fields-test.mjs
+node multi-filter-test.mjs
 node date-input-test.mjs
 node relationships-test.mjs
 node graph-browser-test.cjs

@@ -1,3 +1,4 @@
+const {setFilter,selectedFilter,openFilters}=require('./browser-filter-helpers.cjs');
 const assert=require('node:assert/strict');
 
 /** Search selects complete parent records while retaining the existing country/filter scope. */
@@ -37,18 +38,18 @@ async function runChecks(page,demoRows){
   await scope.locator('[data-action=export]').click();
   const csv=await page.evaluate(id=>dashboardHarness.instances[id].exports.at(-1)?.[0],id);
   assert.match(csv,/FIND-EVENT-A/);assert.match(csv,/France/);assert.match(csv,/Germany/);assert.doesNotMatch(csv,/FIND-EVENT-B|Spain/,'Export retains countries of matching parents and excludes nonmatching parents');
-  await scope.locator('[data-filter=country]').selectOption('France');
+  await setFilter(scope.locator('[data-filter=country]'),'France');
   await query('FIND-SUB-DE');assert.deepEqual(await shown(),[],'Search cannot match linked IDs removed by the top Country filter');
   await query('FIND-SUB-FR');assert.deepEqual(await shown(),['FIND-EVENT-A']);assert.deepEqual(await countries(),['France']);
-  await scope.locator('[data-filter=country]').selectOption('all');
-  await scope.locator('[data-filter=region]').selectOption('Central Europe');
+  await setFilter(scope.locator('[data-filter=country]'),'all');
+  await setFilter(scope.locator('[data-filter=region]'),'Central Europe');
   await query('FIND-SUB-FR');assert.deepEqual(await shown(),[],'Search cannot match linked IDs outside the selected commercial region');
   await query('FIND-SUB-DE');assert.deepEqual(await shown(),['FIND-EVENT-A']);assert.deepEqual(await countries(),['Germany']);
-  await scope.locator('[data-filter=region]').selectOption('all');
-  await scope.locator('[data-filter=product]').selectOption('Beta test');
+  await setFilter(scope.locator('[data-filter=region]'),'all');
+  await setFilter(scope.locator('[data-filter=product]'),'Beta test');
   await query('Alpha');assert.deepEqual(await shown(),[],'Search combines with the top Product filter');
   await query('Beta');assert.deepEqual(await shown(),['FIND-EVENT-B']);
-  await scope.locator('[data-filter=product]').selectOption('all');
+  await setFilter(scope.locator('[data-filter=product]'),'all');
   await query('Alpha');
   await scope.locator('[data-action=queue][data-value=approval]').click();assert.deepEqual(await shown(),[],'Queue selection still applies to the searched records');
   await scope.locator('[data-action=queue][data-value=dispatch]').click();assert.deepEqual(await shown(),['FIND-EVENT-A']);
@@ -83,8 +84,8 @@ async function runChecks(page,demoRows){
   assert.match(await scope.locator('.cd-empty').textContent(),/No events match/);assert.equal(await scope.locator('.cd-detail').count(),0,'Empty results remove stale selected-record details');
   await query('   ');assert.deepEqual((await shown()).sort(),['FIND-EVENT-A','FIND-EVENT-B'],'Whitespace-only search restores the scoped worklist');
   await input().fill('Alpha');await scope.locator('[data-action=reset]').evaluate(n=>n.click());await page.clock.runFor(300);assert.equal(await input().inputValue(),'','Clear filters cancels a pending search and clears its text');
-  assert.equal(await scope.locator('[data-filter=unit]').inputValue(),'all');assert.equal((await shown()).length,3);
-  await scope.locator('[data-filter=unit]').selectOption('ID');
+  assert.deepEqual(await selectedFilter(scope.locator('[data-filter=unit]')),[]);assert.equal((await shown()).length,3);
+  await setFilter(scope.locator('[data-filter=unit]'),'ID');
   await input().fill('Beta');await scope.locator('[data-action=copy]').evaluate(n=>n.click());await page.clock.runFor(1);
   assert.equal(await scope.locator('.cd-copybox textarea').inputValue(),'FIND-EVENT-B','Copy flushes a pending search instead of copying stale matches');
   await scope.locator('[data-action=close-copy]').click();

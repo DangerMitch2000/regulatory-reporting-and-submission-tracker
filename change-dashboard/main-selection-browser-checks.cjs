@@ -1,3 +1,4 @@
+const {setFilter,selectedFilter,openFilters}=require('./browser-filter-helpers.cjs');
 const assert=require('node:assert/strict');
 
 /** Main-record selection opens the relationship diagram without disturbing scope or scrolling. */
@@ -52,9 +53,9 @@ async function runChecks(page,demoRows){
    await main(key).focus();await page.keyboard.press('Enter');await expectDiagram();
    assert.equal(await page.evaluate(id=>dashboardHarness.state(id).selected,id),key,'Keyboard record selection works in '+group+' view');
   }
-  await scope.locator('[data-filter=country]').selectOption('France');
-  await scope.locator('[data-filter=product]').selectOption('Focus product');
-  await scope.locator('[data-filter=site]').selectOption('FOCUS-SITE');
+  await setFilter(scope.locator('[data-filter=country]'),'France');
+  await setFilter(scope.locator('[data-filter=product]'),'Focus product');
+  await setFilter(scope.locator('[data-filter=site]'),'FOCUS-SITE');
   await main('FOCUS-EVENT-03').click();
   await scope.locator('[data-action=country][data-value=france]').click();
   await scope.getByRole('button',{name:'Select submission FOCUS-SUB-03',exact:true}).click();

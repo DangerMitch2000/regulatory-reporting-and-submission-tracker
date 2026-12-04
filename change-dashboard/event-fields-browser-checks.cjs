@@ -1,3 +1,4 @@
+const {setFilter,selectedFilter,openFilters}=require('./browser-filter-helpers.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 
 /** Exercise mapped field controls and truthful per-event context in the real host runtime. */
@@ -21,7 +22,7 @@ async function runChecks(page,demoRows,artifacts){
  const native=(key,values)=>scope.locator('select[data-filter='+key+']').selectOption(values,{force:true});
  const trigger=key=>scope.locator('[data-multi-trigger='+key+']');
  const menu=key=>scope.locator('.cd-filter-menu[data-filter-menu='+key+']');
- const open=async key=>{await trigger(key).scrollIntoViewIfNeeded();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await trigger(key).click();await menu(key).waitFor({state:'visible'});return menu(key);};
+ const open=async key=>{await openFilters(scope);await trigger(key).scrollIntoViewIfNeeded();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await trigger(key).click();await menu(key).waitFor({state:'visible'});return menu(key);};
  const option=(box,label)=>box.getByRole('option',{name:label,exact:true});
  const all=async key=>{const box=await open(key);await box.locator('[data-filter-action=all]').click();await box.locator('[data-filter-action=apply]').click();};
  const query=async value=>{await scope.locator('[data-search]').fill(value);await page.clock.runFor(300);};
@@ -84,7 +85,7 @@ async function runChecks(page,demoRows,artifacts){
   assert.deepEqual((await state()).catalogCodes,selected.catalogCodes);assert.deepEqual((await state()).eventSubtypes,selected.eventSubtypes,'Refresh and resize preserve applied multi-select filters');
   await resize(1280);await scope.locator('[data-action=reset]').click();
   assert.deepEqual((await state()).catalogCodes,[]);assert.deepEqual((await state()).eventSubtypes,[],'Clear filters deliberately chooses all subtypes');assert.equal((await shown()).length,5);
-  await scope.locator('[data-filter=unit]').selectOption('ID');
+  await setFilter(scope.locator('[data-filter=unit]'),'ID');
   const a=record('FIELD-EVENT-A');assert.equal(await a.locator('.cd-event-description').textContent(),descriptions.A);
   assert.match(await a.locator('.cd-qms-reference').textContent(),/EVENT-QMS-A/);assert.doesNotMatch(await a.locator('.cd-qms-reference').textContent(),/CHANGE-QMS-ONLY|EVENT-QMS-B/,'The event QMS column does not substitute Change QMS or another event');
   assert.match(await a.locator('.cd-event-description').getAttribute('title'),/Label artwork update/,'Full description remains available on hover');

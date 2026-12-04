@@ -2,15 +2,15 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const {dependency} = require('./test-tools.cjs');
 (async () => {
   const dir = path.join(__dirname, 'powerbi/dist');
-  const packages = fs.readdirSync(dir).filter(name => name.endsWith('.1.11.0.0.pbiviz'));
-  assert.equal(packages.length, 1, 'One exact 1.11.0.0 Change Dashboard package should be built');
+  const packages = fs.readdirSync(dir).filter(name => name.endsWith('.1.12.0.0.pbiviz'));
+  assert.equal(packages.length, 1, 'One exact 1.12.0.0 Change Dashboard package should be built');
   const zip = await dependency('jszip').loadAsync(fs.readFileSync(path.join(dir, packages[0])));
   const manifest = JSON.parse(await zip.file('package.json').async('string'));
   const resource = manifest.resources.find(entry => entry.file.endsWith('.pbiviz.json'));
   const pkg = JSON.parse(await zip.file(resource.file).async('string'));
   const {roles} = await import('./logic.mjs');
   assert.equal(pkg.visual.guid, 'changeDashboardF91D534685234516AE47CF62295ED804');
-  assert.equal(pkg.visual.version, '1.11.0.0');
+  assert.equal(pkg.visual.version, '1.12.0.0');
   assert.equal(pkg.visual.displayName, 'Change Dashboard');
   assert.equal(pkg.apiVersion, '5.11.0');
   const existingRoles = ["AppID","ROID","SubID","AppCreated","ROCreated","SubCreated","AppStatus","ROStatus","SubStatus","BusinessUnit","Manufacturer","Product","Country","SubmissionType","DispatchRequired","OriginalDispatch","LatestDispatch","ActualDispatch","OriginalSubmission","LatestSubmission","ActualSubmission","OriginalApproval","LatestApproval","ActualApproval","RegistrationStart","RegistrationEnd","LMPrepDuration","EventName","EventState","EventPlannedStart","EventPlannedCompletion","EventQMS","ChangeID","ChangeProjectID","ChangeQMS","ChangeStatus","ChangeCreated","ChangePlannedImplementation","ChangeResponseDue","ChangeResponseCount","AssessmentCountry","AssessmentTimeline","AssessmentMOHFiling","AssessmentDocumentation","ExpectedResponseID","ExpectedResponseCountry","AssessmentResponseID","RegistrationID","RegistrationNumber","RegistrationCountry","RegistrationState","RegistrationHolder","RegistrationAuthority","RegistrationRegion","RegistrationDivision","RegistrationProductFamily","RegistrationApplicationType","RegistrationMarketingStatus","RegistrationRenewalRequired","RegistrationRenewalStart","RegistrationRenewalTarget","RegistrationComments","RegistrationSKU","CatalogNumber","RegistrationManufacturingSite","ApplicationURL","RegulatoryObjectiveURL","SubmissionURL","RegistrationURL","CommercialRegion"];

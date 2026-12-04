@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict'),path=require('node:path');
+const {openFilters}=require('./browser-filter-helpers.cjs');
 
 /** Presentation and accessibility checks share the source and actual PBIVIZ runtime. */
 async function runChecks(page,demoRows,artifacts){
@@ -17,16 +18,16 @@ async function runChecks(page,demoRows,artifacts){
   await scope.locator('.cd-coverage-details summary').focus();await page.evaluate(({id,rows})=>dashboardHarness.send(id,rows,{width:1280,height:800}),{id,rows:demoRows});assert.equal(await page.evaluate(()=>document.activeElement?.dataset.disclosure),'coverage','Coverage summary retains keyboard focus across refresh');
   await scope.locator('.cd-help summary').click();assert.match(await scope.locator('.cd-help').textContent(),/overlap/i);assert.match(await scope.locator('.cd-help').textContent(),/source refresh/i);await scope.locator('.cd-help summary').click();
   for(const [width,height]of [[1280,800],[1000,700],[500,650]]){
-   await page.setViewportSize({width,height:900});await send(width,height);await resetScroll();await paint();
+   await page.setViewportSize({width,height:900});await send(width,height);await openFilters(scope);await resetScroll();await paint();
    const layout=await scope.evaluate(section=>{
     const root=section.querySelector('.change-dashboard');
     const selectors='.cd-filters label,.cd-search label,.cd-metric-label,.cd-heading-actions button,.cd-record,.cd-title,.cd-event-description,.cd-qms-reference,[data-multi-trigger],.cd-context,.cd-planning-label,.cd-planning-value,.cd-evidence dt,.cd-evidence dd,.cd-countries td,.cd-page';
     const tiny=[...root.querySelectorAll(selectors)].filter(n=>n.getClientRects().length&&n.checkVisibility({checkVisibilityCSS:true})).map(n=>({label:n.textContent.trim().slice(0,80),font:parseFloat(getComputedStyle(n).fontSize)})).filter(n=>n.font<13);
-    const filters=root.querySelector('.cd-filters').getBoundingClientRect(),labels=[...root.querySelectorAll('.cd-filters>label')].map(n=>{const b=n.getBoundingClientRect();return {text:n.textContent.trim().slice(0,30),left:b.left,right:b.right,top:b.top,bottom:b.bottom};});
+    const filters=root.querySelector('.cd-filter-panel').getBoundingClientRect(),labels=[...root.querySelectorAll('.cd-filter-panel>label')].map(n=>{const b=n.getBoundingClientRect();return {text:n.textContent.trim().slice(0,30),left:b.left,right:b.right,top:b.top,bottom:b.bottom};});
     const search=root.querySelector('.cd-search').getBoundingClientRect(),heading=root.querySelector('.cd-heading').getBoundingClientRect(),header=root.querySelector('.cd-header').getBoundingClientRect();
     return {tiny,labels,filters:{left:filters.left,right:filters.right},search:{left:search.left,right:search.right},heading:{left:heading.left,right:heading.right},headerBottom:header.bottom,filtersTop:filters.top,overflow:root.scrollWidth-root.clientWidth,hostWidth:section.querySelector('.change-dashboard-host').getBoundingClientRect().width};
    });
-   if(width===1280){const visibleRows=await scope.locator('.cd-body>.cd-table-wrap').first().evaluate(box=>{const b=box.getBoundingClientRect(),head=box.querySelector('thead').getBoundingClientRect();return [...box.querySelectorAll('tbody tr')].filter(n=>{const r=n.getBoundingClientRect();return r.top>=head.bottom-1&&r.bottom<=b.bottom+1;}).length;});assert(visibleRows>=3,'Full-width dashboard shows at least three complete records without shrinking text');}
+   if(width===1280){const visibleRows=await scope.locator('.cd-body>.cd-table-wrap').first().evaluate(box=>{const b=box.getBoundingClientRect(),head=box.querySelector('thead').getBoundingClientRect();const rows=[...box.querySelectorAll('tbody tr')].map(n=>n.getBoundingClientRect());return {count:rows.filter(r=>r.top>=head.bottom-1&&r.bottom<=b.bottom+1).length,height:b.height,header:head.height,rows:rows.slice(0,3).map(r=>r.height)};});assert(visibleRows.count>=3,'Full-width dashboard shows at least three complete records without shrinking text: '+JSON.stringify(visibleRows));}
    assert.deepEqual(layout.tiny,[],'Relevant text remains at least13px at '+width+'px');assert.equal(layout.overflow,0,'Only inner tables/diagram scroll horizontally');assert.equal(layout.hostWidth,width);
    assert(layout.search.left>=layout.heading.left-1&&layout.search.right<=layout.heading.right+1,'Search stays inside its header area');assert(layout.headerBottom<=layout.filtersTop+1,'Header and filter rows do not overlap');
    assert(layout.labels.every(b=>b.left>=layout.filters.left-1&&b.right<=layout.filters.right+1),'Top filter labels stay within their container');

@@ -14,7 +14,14 @@ const inactive=new Set(['inactive','archived','withdrawn','canceled','cancelled'
 const approvedStates=new Set(['health authority approved','conditionally approved']);
 const submittedStates=new Set(['completed','ha received','sent to health authority','rejected']);
 export const GROUPINGS={change:{field:'ChangeID',state:'ChangeStatus',label:'Change ID',singular:'change',plural:'changes',created:'ChangeCreated'},event:{field:'EventName',state:'EventState',label:'Event',singular:'event',plural:'events',created:null},application:{field:'AppID',state:'AppStatus',label:'Application',singular:'application',plural:'applications',created:'AppCreated'}};
-export const DEFAULT_STATE={groupBy:'event',site:'all',product:'all',unit:'all',region:'all',country:'all',status:'all',catalogCodes:Object.freeze([]),eventSubtypes:DEFAULT_EVENT_SUBTYPES,search:'',view:'attention',queue:'all',includeInactive:false,sort:'due',direction:'desc',columnFilters:{}};
+const EMPTY_SELECTION=Object.freeze([]),TOP_FILTERS=['site','product','unit','region','country','status'];
+export const DEFAULT_STATE={groupBy:'event',site:EMPTY_SELECTION,product:EMPTY_SELECTION,unit:EMPTY_SELECTION,region:EMPTY_SELECTION,country:EMPTY_SELECTION,status:EMPTY_SELECTION,catalogCodes:EMPTY_SELECTION,eventSubtypes:DEFAULT_EVENT_SUBTYPES,search:'',view:'attention',queue:'all',includeInactive:false,sort:'due',direction:'desc',columnFilters:{}};
+/** Preserve display values while accepting the previous scalar filter state. */
+export function topFilterValues(value){return unique((Array.isArray(value)?value:value instanceof Set?[...value]:value&&value!=='all'?[value]:[]).map(text).filter(Boolean));}
+export function topFilterMapped(model,key){
+ const fieldMap={site:['Manufacturer','RegistrationManufacturingSite'],product:['Product'],unit:['BusinessUnit'],region:['CommercialRegion'],country:model.groupBy==='change'?['Country','ExpectedResponseCountry','AssessmentCountry','RegistrationCountry']:['Country'],status:[model.grouping.state],catalogCodes:['CatalogNumber'],eventSubtypes:['EventSubtype']};
+ return (fieldMap[key]||[]).some(field=>model.mapped.has(field));
+}
 export const MISSING_REGION='__not_recorded__';
 export const regionValue=row=>text(row.CommercialRegion)||MISSING_REGION;
 export const RECORD_FIELDS={change:'ChangeID',event:'EventName',application:'AppID',ro:'ROID',submission:'SubID',registration:'RegistrationID'};
@@ -202,17 +209,17 @@ function subtypeScope(change,model,selected){
  }).filter(Boolean);
  return scoped;
 }
-function regionCountry(country,change,model,region){
- if(region==='all')return country;
- const rows=country.rows.filter(r=>regionValue(r)===region);if(!rows.length)return null;
+function regionCountry(country,change,model,regions){
+ if(!regions.size)return country;
+ const rows=country.rows.filter(r=>regions.has(regionValue(r)));if(!rows.length)return null;
  const subIDs=new Set(vals(rows,'SubID')),roIDs=new Set(vals(rows,'ROID'));
  // Keep canonical evidence from all delivered rows. Region selects memberships,
  // not which state/date values are allowed to resolve the record.
  return finishCountry({...makeCountry(country.name),key:country.key,rows,requirements:country.requirements,submissions:country.submissions.filter(s=>subIDs.has(s.id)),roItems:country.roItems.filter(r=>roIDs.has(r.id)),roIDs:[...roIDs]},change,model);
 }
-function scopedRecordRows(change,countries,model,state){
+function scopedRecordRows(change,countries,model,state,regions){
  const countryKeys=new Set(countries.map(x=>x.key));
- return change.rows.filter(r=>(state.region==='all'||regionValue(r)===state.region)&&countryKeys.has(countryNorm(change.countryForRow(r))||'?')&&(state.includeInactive||!model.rowExcluded.get(r)));
+ return change.rows.filter(r=>(!regions.size||regions.has(regionValue(r)))&&countryKeys.has(countryNorm(change.countryForRow(r))||'?')&&(state.includeInactive||!model.rowExcluded.get(r)));
 }
 // Search the delivered identity/context within the current country and region
 // scope. A match selects the whole parent; it never trims its country evidence.
@@ -231,17 +238,20 @@ function searchMatches(change,terms,model){
 }
 export function derive(model,state={}){
  state={...DEFAULT_STATE,...state};
+ for(const field of TOP_FILTERS)state[field]=topFilterValues(state[field]);
+ const selections=Object.fromEntries(TOP_FILTERS.map(field=>[field,new Set(topFilterMapped(model,field)?state[field].map(value=>field==='country'?countryNorm(value):value):[])]));
+ const siteFields=['Manufacturer','RegistrationManufacturingSite'].filter(field=>model.mapped.has(field));
  const subtypes=new Set(selectionValues(state.eventSubtypes)),catalogs=new Set(model.mapped.has('CatalogNumber')?selectionValues(state.catalogCodes):[]);
  const searchTerms=unique(searchText(state.search).split(' ').filter(Boolean));
- const matched=model.changes.map(c=>subtypeScope(c,model,subtypes)).filter(c=>c&&(state.status==='all'||c.status===state.status)&&c.rows.some(r=>(state.site==='all'||[text(r.Manufacturer),text(r.RegistrationManufacturingSite)].includes(state.site))&&(state.product==='all'||text(r.Product)===state.product)&&(state.unit==='all'||text(r.BusinessUnit)===state.unit)&&(!catalogs.size||catalogs.has(filterValue(r.CatalogNumber)))));
+ const matched=model.changes.map(c=>subtypeScope(c,model,subtypes)).filter(c=>c&&(!selections.status.size||selections.status.has(c.status))&&c.rows.some(r=>(!selections.site.size||siteFields.some(field=>selections.site.has(text(r[field]))))&&(!selections.product.size||selections.product.has(text(r.Product)))&&(!selections.unit.size||selections.unit.has(text(r.BusinessUnit)))&&(!catalogs.size||catalogs.has(filterValue(r.CatalogNumber)))));
  const changes=filterRows(matched.map(c=>{
-  const countries=c.countries.map(x=>regionCountry(x,c,model,state.region)).filter(x=>x&&(state.country==='all'||countryNorm(x.name)===countryNorm(state.country))&&(state.includeInactive||!x.excluded));
+  const countries=c.countries.map(x=>regionCountry(x,c,model,selections.region)).filter(x=>x&&(!selections.country.size||selections.country.has(countryNorm(x.name)))&&(state.includeInactive||!x.excluded));
   const eligible=!c.closed||state.includeInactive,flags=Object.fromEntries(queueDefinitions.map(([k])=>[k,eligible&&countries.some(x=>queueMatch(x,k))]));
   const candidates=countries.flatMap(x=>x.candidates.map(a=>({...a,country:x.name,countryKey:x.key}))).filter(a=>state.queue==='all'||a.stage===state.queue);
   candidates.sort((a,b)=>dueOrder(a,b,state.sort==='due'?state.direction:'desc'));
   const next=candidates.find(x=>!['complete','excluded'].includes(x.stage))||candidates[0]||null;
   const attention=c.issues.length>0||countries.some(x=>x.attention),done=countries.filter(x=>x.complete).length;
-  const scopedRows=scopedRecordRows(c,countries,model,state),related=relatedItems(scopedRows),eventContexts=eventContextsForRows(scopedRows,model.eventIndex);
+  const scopedRows=scopedRecordRows(c,countries,model,state,selections.region),related=relatedItems(scopedRows),eventContexts=eventContextsForRows(scopedRows,model.eventIndex);
   return {...c,countries,flags,next,attention,done,total:countries.length,scopedRows,related,eventContexts,eventDescriptions:unique(eventContexts.flatMap(event=>event.descriptions)),eventQMS:unique(eventContexts.flatMap(event=>event.qms)),eventSubtypes:unique(eventContexts.flatMap(event=>event.subtypes)),catalogCodes:vals(scopedRows,'CatalogNumber'),scopeNote:'Country progress for the matching '+model.grouping.singular};
  }).filter(c=>c.total>0&&searchMatches(c,searchTerms,model)),mainColumns,state.columnFilters);
  const counts=Object.fromEntries(queueDefinitions.map(([k])=>[k,changes.filter(c=>c.flags[k]).length]));

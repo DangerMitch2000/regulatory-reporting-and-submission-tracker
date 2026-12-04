@@ -1,3 +1,4 @@
+const {setFilter,selectedFilter,openFilters}=require('./browser-filter-helpers.cjs');
 const assert=require('node:assert/strict');
 
 /** Run against the same real Visual instance factory, including packaged JavaScript. */
@@ -24,7 +25,7 @@ async function runChecks(page,demoRows){
  assert.equal(await scope.locator('.cd-countries tbody tr').count(),45,'Clear filters also clears country-table filters');
  const conflict={...demoRows[0],ChangeID:'CONFLICT-CHANGE',EventName:'CONFLICT-EVENT',AppID:'CONFLICT-APP',ROID:'CONFLICT-RO',SubID:'CONFLICT-SUB',Country:'France',SubStatus:'Planned',ExpectedResponseID:'',ExpectedResponseCountry:'',AssessmentResponseID:'',AssessmentCountry:'',CommercialRegion:'Europe'};
  await page.evaluate(rows=>dashboardHarness.send('ui-audit',rows),[conflict,{...conflict,Country:'Germany',SubStatus:'Withdrawn'}]);
- await scope.locator('[data-filter=region]').selectOption('Europe');
+ await setFilter(scope.locator('[data-filter=region]'),'Europe');
  assert.equal(await scope.locator('.cd-countries tbody tr').count(),1,'conflicting countries stay in one review bucket');
  await scope.locator('[data-action=related][data-kind=submission]').click();
  const sub=scope.getByRole('button',{name:'Select submission CONFLICT-SUB',exact:true});
@@ -34,7 +35,7 @@ async function runChecks(page,demoRows){
  assert.match(await scope.locator('.cd-evidence').textContent(),/Submission country missing or conflicting/);
  assert.match(await scope.locator('.cd-coverage').first().textContent(),/Apps 1.*ROs 1.*Subs 1/,'review records remain in worklist counts and diagram');
  await page.evaluate(rows=>dashboardHarness.send('ui-audit',rows),[{...conflict,Country:'France',SubStatus:'Planned'},{...conflict,Country:'Germany',SubID:'OTHER-SUB',ROID:'OTHER-RO',AppID:'OTHER-APP'}]);
- await scope.locator('[data-filter=country]').selectOption('France');
+ await setFilter(scope.locator('[data-filter=country]'),'France');
  await page.evaluate(rows=>dashboardHarness.send('ui-audit',rows),[{...conflict,Country:'FRANCE',SubStatus:'Planned'},{...conflict,Country:'Germany',SubID:'OTHER-SUB',ROID:'OTHER-RO',AppID:'OTHER-APP'}]);
  assert.equal(await scope.locator('[data-filter=country]').inputValue(),'FRANCE','refresh changing only country capitalisation preserves selected scope');
  assert.equal(await scope.locator('.cd-countries tbody tr').count(),1);
