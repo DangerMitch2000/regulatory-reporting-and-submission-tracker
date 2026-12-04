@@ -113,6 +113,7 @@ async function run({packaged,checks}={}){
  if(checks==='event-fields'){await require('./event-fields-browser-checks.cjs').runChecks(page,demoRows,artifacts);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
  if(checks==='description'){await require('./description-browser-checks.cjs').runChecks(page,demoRows);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
  if(checks==='readability'){await require('./readability-browser-checks.cjs').runChecks(page,demoRows,artifacts);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
+ if(checks==='headings'){await require('./heading-browser-checks.cjs').runChecks(page,demoRows);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
  if(checks==='compact-filters'){await require('./compact-filters-browser-checks.cjs').runChecks(page,demoRows);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
  await page.evaluate(()=>dashboardHarness.create('first'));await page.evaluate(rows=>dashboardHarness.send('first',rows,{segment:true}),demoRows.slice(0,1));assert.deepEqual(await page.evaluate(()=>dashboardHarness.instances.first.calls),[{aggregate:true,visible:3}]);
  await page.evaluate(rows=>dashboardHarness.send('first',rows),demoRows);assert.equal(await page.locator('[data-group]').inputValue(),'event');assert.deepEqual(await page.evaluate(()=>dashboardHarness.metrics('first')),[2,2,1]);await page.locator('[data-group]').selectOption('change');assert.deepEqual(await page.evaluate(()=>dashboardHarness.metrics('first')),[1,2,1]);
@@ -213,6 +214,7 @@ async function run({packaged,checks}={}){
  await require('./resize-browser-checks.cjs').runChecks(page,demoRows);
  await require('./search-browser-checks.cjs').runChecks(page,demoRows);
  await require('./readability-browser-checks.cjs').runChecks(page,demoRows,artifacts);
+ await require('./heading-browser-checks.cjs').runChecks(page,demoRows);
  await require('./event-fields-browser-checks.cjs').runChecks(page,demoRows,artifacts);
  await require('./description-browser-checks.cjs').runChecks(page,demoRows);
  await require('./release-preview-browser-checks.cjs').runChecks(page,artifacts);
