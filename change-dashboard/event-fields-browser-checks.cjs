@@ -35,7 +35,7 @@ async function runChecks(page,demoRows,artifacts){
   assert.deepEqual((await state()).catalogCodes,[],'Catalog defaults to all codes');
   assert.deepEqual(await shown(),['FIELD-EVENT-A','FIELD-EVENT-C','FIELD-EVENT-E']);
   assert.match(await scope.locator('.cd-coverage').last().textContent(),/Events 5/,'Loaded coverage includes excluded event subtypes');
-  assert.equal(await scope.locator('[data-group] option[value=submission]').count(),0,'No unrequested Submission grouping is introduced');
+  assert.equal(await scope.locator('[data-group] option[value=submission]').count(),1,'Submission is available in the requested six-level View by selector');
   assert.equal(await trigger('catalogCodes').getAttribute('aria-haspopup'),'listbox');
   assert.equal(await trigger('eventSubtypes').getAttribute('aria-haspopup'),'listbox');
   let box=await open('eventSubtypes');

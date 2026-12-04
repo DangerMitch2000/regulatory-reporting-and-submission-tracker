@@ -31,8 +31,10 @@ export function eventFilterOptions(rows,index,{catalogMapped=true,subtypeMapped=
  const options=map=>[...map].map(([value,label])=>({value,label})).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true,sensitivity:'base'}));
  return {catalogCodes:catalogMapped?options(catalogs):[],eventSubtypes:subtypeMapped?[{value:BLANK_EVENT_SUBTYPE,label:'(Blank)'},...options(types).map(option=>option.value==='product change assessment'?{...option,label:'Product Change Assessment'}:option)]:[]};
 }
-export function eventContextsForRows(rows,index){
- return distinct(rows.map(row=>row.EventName)).map(id=>index.get(id)).filter(Boolean).map(event=>({id:event.id,descriptions:[...event.descriptions],qms:[...event.qms],subtypes:[...event.subtypes]}));
+export function eventContextsForRows(rows,index,groupBy='event'){
+ const path={ro:['EventName','AppID','ROID'],submission:['EventName','AppID','ROID','SubID'],registration:['EventName','AppID','ROID','SubID','RegistrationID']}[groupBy];
+ const linked=path?rows.filter(row=>path.every(field=>text(row[field]))):rows;
+ return distinct(linked.map(row=>row.EventName)).map(id=>index.get(id)).filter(Boolean).map(event=>({id:event.id,descriptions:[...event.descriptions],qms:[...event.qms],subtypes:[...event.subtypes]}));
 }
 /** Only a complete contiguous delivered path can carry event text to a filing. */
 export function linkedSubmissionContext(change,submissionID){

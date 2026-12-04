@@ -49,7 +49,7 @@ const missingDate=derive(analyze([{...base,OriginalDispatch:'',LatestDispatch:''
 assert.equal(safeURL('javascript:alert(1)'),null);assert.equal(safeURL('https://user:pass@example.com'),null);assert.equal(safeURL('https://example.com/record'),'https://example.com/record');
 const mapped=mapTable({columns:[{roles:{ChangeID:true}},{roles:{ActualSubmission:true}}],rows:[['CHANGE',new Date('2026-11-01')]]});assert.equal(mapped.rows[0].ActualSubmission,'2026-11-01T00:00:00.000Z');
 assert.throws(()=>mapTable({columns:[{roles:{ChangeID:true}},{roles:{ChangeID:true}}]}),/only one/);
-assert.deepEqual(mapTable({columns:[],rows:[]}).missing,['EventName, AppID or ChangeID']);
+assert.deepEqual(mapTable({columns:[],rows:[]}).missing,['ChangeID, EventName, AppID, ROID, SubID or RegistrationID']);
 assert.deepEqual(mapTable({columns:[{roles:{EventName:true}}],rows:[['EVENT']]}).missing,[]);
 assert.deepEqual(mapTable({columns:[{roles:{AppID:true}}],rows:[['APP']]}).missing,[]);
 assert(toCsv([{...first,id:'=DANGEROUS'}]).includes("'=DANGEROUS"));

@@ -13,13 +13,14 @@ const DAY=86400000,vals=(rs,f)=>unique(rs.map(r=>text(r[f]))),key=(...xs)=>JSON.
 const inactive=new Set(['inactive','archived','withdrawn','canceled','cancelled','deferred','cancelled state','inactive state']);
 const approvedStates=new Set(['health authority approved','conditionally approved']);
 const submittedStates=new Set(['completed','ha received','sent to health authority','rejected']);
-export const GROUPINGS={change:{field:'ChangeID',state:'ChangeStatus',label:'Change ID',singular:'change',plural:'changes',created:'ChangeCreated'},event:{field:'EventName',state:'EventState',label:'Event',singular:'event',plural:'events',created:null},application:{field:'AppID',state:'AppStatus',label:'Application',singular:'application',plural:'applications',created:'AppCreated'}};
+export const GROUPINGS={change:{field:'ChangeID',state:'ChangeStatus',label:'Change ID',singular:'change',plural:'changes',created:'ChangeCreated'},event:{field:'EventName',state:'EventState',label:'Event',singular:'event',plural:'events',created:null},application:{field:'AppID',state:'AppStatus',label:'Application',singular:'application',plural:'applications',created:'AppCreated'},ro:{field:'ROID',state:'ROStatus',label:'RO',singular:'RO',plural:'ROs',created:'ROCreated'},submission:{field:'SubID',state:'SubStatus',label:'Submission',singular:'submission',plural:'submissions',created:'SubCreated'},registration:{field:'RegistrationID',state:'RegistrationState',label:'Registration',singular:'registration',plural:'registrations',created:null}};
+const LEAF_GROUPINGS=new Set(['ro','submission','registration']);
 const EMPTY_SELECTION=Object.freeze([]),TOP_FILTERS=['site','product','unit','region','country','status'];
 export const DEFAULT_STATE={groupBy:'event',site:EMPTY_SELECTION,product:EMPTY_SELECTION,unit:EMPTY_SELECTION,region:EMPTY_SELECTION,country:EMPTY_SELECTION,status:EMPTY_SELECTION,catalogCodes:EMPTY_SELECTION,eventSubtypes:DEFAULT_EVENT_SUBTYPES,search:'',view:'attention',queue:'all',includeInactive:false,sort:'due',direction:'desc',columnFilters:{}};
 /** Preserve display values while accepting the previous scalar filter state. */
 export function topFilterValues(value){return unique((Array.isArray(value)?value:value instanceof Set?[...value]:value&&value!=='all'?[value]:[]).map(text).filter(Boolean));}
 export function topFilterMapped(model,key){
- const fieldMap={site:['Manufacturer','RegistrationManufacturingSite'],product:['Product'],unit:['BusinessUnit'],region:['CommercialRegion'],country:model.groupBy==='change'?['Country','ExpectedResponseCountry','AssessmentCountry','RegistrationCountry']:['Country'],status:[model.grouping.state],catalogCodes:['CatalogNumber'],eventSubtypes:['EventSubtype']};
+ const fieldMap={site:['Manufacturer','RegistrationManufacturingSite'],product:['Product'],unit:['BusinessUnit'],region:['CommercialRegion'],country:model.groupBy==='change'?['Country','ExpectedResponseCountry','AssessmentCountry','RegistrationCountry']:model.groupBy==='registration'?['RegistrationCountry','Country']:['Country'],status:[model.grouping.state],catalogCodes:['CatalogNumber'],eventSubtypes:['EventSubtype']};
  return (fieldMap[key]||[]).some(field=>model.mapped.has(field));
 }
 export const MISSING_REGION='__not_recorded__';
@@ -66,7 +67,7 @@ export function planningDates(implementation,eventCompletion){
  return {items,value:usable?.value??null,field:usable?.field??null,search:items.map(item=>[item.sourceLabel,item.label,...item.values,...item.raw].join(' ')).join(' ')};
 }
 export function safeURL(v){try{const s=text(v);if(!s||/[\s\\\u0000-\u001f]/.test(s))return null;const u=new URL(s);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
-export function mapTable(table){const mapped=new Map();for(const [i,c]of (table?.columns||[]).entries())for(const r of roles)if(c.roles?.[r]){if(mapped.has(r))throw Error('Map only one field to '+r);mapped.set(r,i);}const rows=(table?.rows||[]).map(v=>Object.fromEntries([...mapped].map(([r,i])=>[r,v[i] instanceof Date?(Number.isFinite(v[i].valueOf())?v[i].toISOString():'Invalid Date'):v[i]])));return {rows,mappedFields:[...mapped.keys()],missing:Object.values(GROUPINGS).some(g=>mapped.has(g.field))?[]:['EventName, AppID or ChangeID']};}
+export function mapTable(table){const mapped=new Map();for(const [i,c]of (table?.columns||[]).entries())for(const r of roles)if(c.roles?.[r]){if(mapped.has(r))throw Error('Map only one field to '+r);mapped.set(r,i);}const rows=(table?.rows||[]).map(v=>Object.fromEntries([...mapped].map(([r,i])=>[r,v[i] instanceof Date?(Number.isFinite(v[i].valueOf())?v[i].toISOString():'Invalid Date'):v[i]])));return {rows,mappedFields:[...mapped.keys()],missing:Object.values(GROUPINGS).some(g=>mapped.has(g.field))?[]:['ChangeID, EventName, AppID, ROID, SubID or RegistrationID']};}
 function group(rs,field){const out=new Map();for(const r of rs){const id=text(r[field]);if(!id)continue;if(!out.has(id))out.set(id,[]);out.get(id).push(r);}return out;}
 function scalar(rs,f){const values=vals(rs,f),normalized=unique(values.map(norm));return {values,value:normalized.length===1?normalized[0]:'',label:values.join(' / ')||'Not recorded',conflict:normalized.length>1};}
 // Country display labels must not turn equivalent source spellings into a new country key.
@@ -78,6 +79,10 @@ function submission(id,rs,model){
  for(const [label,x]of [['Submission state',s],['RO state',ro],['Application state',app]])if(x.conflict)add(label+' has conflicting values');
  if(country.conflict||!country.value)add('Submission country missing or conflicting');
  if(vals(rs,'ROID').length>1||vals(rs,'AppID').length>1)add('Submission links to conflicting applications or ROs');
+ const incompletePath=LEAF_GROUPINGS.has(model.groupBy)&&(vals(rs,'ROID').length!==1||vals(rs,'AppID').length!==1||!rs.some(r=>text(r.ROID)&&text(r.AppID)));
+ if(incompletePath)add('Submission application / RO path is missing or conflicting');
+ const missingOwnState=model.groupBy==='submission'&&!s.value&&!s.conflict||model.groupBy==='ro'&&!ro.value&&!ro.conflict;
+ if(missingOwnState)add((model.groupBy==='ro'?'RO':'Submission')+' state not recorded');
  const flag=dispatchFlags.resolve(rs.map(r=>r.DispatchRequired),model.mapped.has('DispatchRequired'));
  const actual={dispatch:dateField(rs,'ActualDispatch',asOf,true),submission:dateField(rs,'ActualSubmission',asOf,true),approval:dateField(rs,'ActualApproval',asOf,true)};
  const plans={dispatch:target(rs,'LatestDispatch','OriginalDispatch',asOf),submission:target(rs,'LatestSubmission','OriginalSubmission',asOf),approval:target(rs,'LatestApproval','OriginalApproval',asOf)};
@@ -95,7 +100,7 @@ function submission(id,rs,model){
  }
  const excluded=[s.value,ro.value,app.value].some(v=>inactive.has(v));
  const linkIssue=model.groupBy==='change'&&rs.some(r=>text(r.ChangeQMS)&&text(r.EventQMS)&&norm(r.ChangeQMS)!==norm(r.EventQMS));if(linkIssue)add('Change and event QMS references do not match');
- const ambiguous=s.conflict||ro.conflict||app.conflict||country.conflict||!country.value||vals(rs,'ROID').length>1||vals(rs,'AppID').length>1||linkIssue;
+ const ambiguous=s.conflict||ro.conflict||app.conflict||country.conflict||!country.value||vals(rs,'ROID').length>1||vals(rs,'AppID').length>1||linkIssue||incompletePath||missingOwnState;
  const approved=!ambiguous&&(actual.approval.kind==='dated'||approvedStates.has(ro.value)||regEvidence.length>0);
  const sent=!ambiguous&&(approved||actual.submission.kind==='dated'||submittedStates.has(s.value));
  const rejected=s.value==='rejected'||ro.value==='rejected';
@@ -113,16 +118,41 @@ function submission(id,rs,model){
  const overdue=Number.isFinite(due)&&due<asOf,daysLate=overdue?Math.round((asOf-due)/DAY):0;
  return {id,rows:rs,state:s.label,roState:ro.label,appState:app.label,country:country.value,countryLabel:country.label,flag,actual,plans,stage,due,overdue,daysLate,action,evidence,issues,excluded,approved,sent,regEvidence};
 }
-function makeCountry(name){return {key:countryNorm(name)||'?',name:countryName(name)||'Country not recorded',requirements:[],submissions:[],roItems:[],roIDs:[],rows:[],issues:[],pending:false};}
+function makeCountry(name){return {key:countryNorm(name)||'?',name:countryName(name)||'Country not recorded',requirements:[],submissions:[],roItems:[],registrationItems:[],roIDs:[],rows:[],issues:[],pending:false};}
 function roWithoutSubmission(id,rows,model){
  const ro=scalar(rows,'ROStatus'),app=scalar(rows,'AppStatus'),country=countryScalar(rows,'Country'),issues=[];
  if(ro.conflict||app.conflict||country.conflict||!country.value||vals(rows,'AppID').length!==1)issues.push('RO country, application link or state needs review');
  const excluded=inactive.has(ro.value)||inactive.has(app.value),approved=!excluded&&!issues.length&&approvedStates.has(ro.value);
  if(!approved&&!excluded)issues.push('No linked submission delivered for RO '+id);
- return {id,country:country.value,countryLabel:country.label,approved,excluded,sent:approved,stage:excluded?'excluded':approved?'complete':'review',action:excluded?'Inactive / withdrawn RO':approved?'Country approval evidence recorded':'Review RO without a linked submission',evidence:approved?'RO state: '+ro.label:'RO '+id,issues,overdue:false,daysLate:0,due:null};
+ return {id,state:ro.label,country:country.value,countryLabel:country.label,approved,excluded,sent:approved,stage:excluded?'excluded':approved?'complete':'review',action:excluded?'Inactive / withdrawn RO':approved?'Country approval evidence recorded':'Review RO without a linked submission',evidence:approved?'RO state: '+ro.label:'RO '+id,issues,overdue:false,daysLate:0,due:null};
+}
+/** Registrations have their own approval state; linked filing progress is context. */
+function registrationRecord(id,rs,model){
+ const state=scalar(rs,'RegistrationState'),ownCountry=countryScalar(rs,'RegistrationCountry'),country=ownCountry.values.length?ownCountry:countryScalar(rs,'Country'),issues=[],linkIssues=[];
+ if(state.conflict)issues.push('Registration has conflicting states');
+ if(!state.value&&!state.conflict)issues.push('Registration state not recorded');
+ if(country.conflict||!country.value)issues.push('Registration country missing or conflicting');
+ const apps=vals(rs,'AppID'),ros=vals(rs,'ROID'),subs=vals(rs,'SubID');
+ const path=apps.length===1&&ros.length===1&&subs.length===1&&rs.some(r=>text(r.AppID)&&text(r.ROID)&&text(r.SubID));
+ if(!path)linkIssues.push('Registration application / RO / submission path is missing or conflicting');
+ const linkedSubmission=path?model.submissions.get(subs[0]):null;
+ if(linkedSubmission?.issues.length)linkIssues.push('Linked submission needs review: '+linkedSubmission.issues.join('; '));
+ const linkedCountry=countryScalar(rs,'Country');
+ if(ownCountry.value&&linkedCountry.value&&ownCountry.value!==linkedCountry.value)linkIssues.push('Registration country differs from the linked application country');
+ if(linkedSubmission?.excluded)linkIssues.push('Linked submission or upstream record is inactive / withdrawn');
+ const excluded=inactive.has(state.value),approved=!excluded&&!state.conflict&&['approved','conditionally approved'].includes(state.value);
+ let stage='review',due=null,action='Review registration state and linked evidence',evidence='Registration state: '+state.label;
+ if(excluded){stage='excluded';action='Review inactive / withdrawn registration';}
+ else if(approved){stage='complete';action='Registration approval evidence recorded';}
+ else if(!issues.length&&!linkIssues.length&&linkedSubmission){
+  if(linkedSubmission.approved){action='Review registration state after linked approval';linkIssues.push('Linked filing has approval evidence but the registration is not in an approved state');}
+  else {stage=linkedSubmission.stage;due=linkedSubmission.due;action=linkedSubmission.action;evidence='Linked submission '+linkedSubmission.id+': '+linkedSubmission.evidence;}
+ }
+ const overdue=Number.isFinite(due)&&due<model.asOf;
+ return {id,rows:rs,state:state.label,country:country.value,countryLabel:country.label,countryField:ownCountry.values.length?'RegistrationCountry':'Country',approved,excluded,sent:approved,stage,due,action,evidence,issues,linkIssues,overdue,daysLate:overdue?Math.round((model.asOf-due)/DAY):0,linkedSubmission,dates:{start:dateField(rs,'RegistrationStart',model.asOf),end:dateField(rs,'RegistrationEnd',model.asOf)}};
 }
 function finishCountry(c,change,model){
- const allSubs=[...c.submissions,...c.roItems];let usable=allSubs.filter(s=>!s.excluded);
+ const allSubs=[...c.submissions,...c.roItems,...c.registrationItems];let usable=allSubs.filter(s=>!s.excluded);
  c.excluded=allSubs.length>0?!usable.length:c.rows.length>0&&c.rows.every(r=>model.rowExcluded.get(r));
  c.pending=c.requirements.some(e=>e.hasExpected&&!e.returned&&!e.issue);
  if(c.pending)usable=usable.filter(s=>!c.roItems.includes(s)||s.stage!=='review'||s.issues.some(i=>!i.startsWith('No linked submission delivered')));
@@ -133,10 +163,10 @@ function finishCountry(c,change,model){
  if(pending.some(e=>e.due.kind!=='dated'))c.issues.push('Assessment response due date missing or unusable');
  if(c.pending&&usable.some(s=>s.sent||s.approved))c.issues.push('Submission evidence exists but expected assessment response is missing');
  c.complete=usable.length>0&&usable.every(s=>s.approved)&&!c.pending&&!c.issues.length&&!usable.some(s=>s.issues.length);
- c.candidates=usable.map(s=>({stage:s.stage,due:s.due,action:s.action,overdue:s.overdue,daysLate:s.daysLate,issues:s.issues,...(c.roItems.includes(s)?{ro:s}:{sub:s}),evidence:s.evidence}));
+ c.candidates=usable.map(s=>({stage:s.stage,due:s.due,action:s.action,overdue:s.overdue,daysLate:s.daysLate,issues:s.issues,...(c.registrationItems.includes(s)?{registration:s}:c.roItems.includes(s)?{ro:s}:{sub:s}),evidence:s.evidence}));
  for(const e of pending)c.candidates.push({stage:'assessment',due:e.due.value,action:'Follow up assessment response',overdue:e.due.value!==null&&e.due.value<model.asOf,daysLate:e.due.value!==null?Math.max(0,Math.round((model.asOf-e.due.value)/DAY)):0,issues:[],evidence:'Expected response '+(e.expectedID||e.country)+' for '+e.change+' has not been matched'});
  if(c.issues.length)c.candidates.push({stage:'review',due:null,action:c.issues[0],overdue:false,daysLate:0,issues:c.issues,evidence:''});
- if(!c.candidates.length)c.candidates.push({stage:c.excluded?'excluded':'review',due:null,action:c.excluded?'Inactive / withdrawn work':'Review source links',issues:c.issues,overdue:false,daysLate:0});
+ if(!c.candidates.length){const record=c.excluded&&c.registrationItems.length===1?{registration:c.registrationItems[0]}:c.excluded&&c.roItems.length===1?{ro:c.roItems[0]}:{};c.candidates.push({stage:c.excluded?'excluded':'review',due:null,action:c.excluded?'Inactive / withdrawn work':'Review source links',issues:c.issues,overdue:false,daysLate:0,...record});}
  c.issues=unique([...c.issues,...usable.flatMap(s=>s.issues)]);
  c.attention=c.issues.length>0||c.candidates.some(x=>x.overdue||x.stage==='rejected');
  c.requirementIDs=unique(c.requirements.map(e=>e.expectedID));return c;
@@ -145,15 +175,19 @@ export function analyze(rows,options={}){
  const groupBy=GROUPINGS[options.groupBy]?options.groupBy:'change',grouping=GROUPINGS[groupBy];
  const asOf=options.asOf??previousDay(),mapped=new Set(options.mappedFields||roles),model={asOf,mapped,rows,groupBy,grouping,missing:[],changes:[],submissions:new Map(),registrations:group(rows,'RegistrationID'),eventIndex:buildEventIndex(rows)};
  for(const [id,rs]of group(rows,'SubID'))model.submissions.set(id,submission(id,rs,model));
+ model.registrationRecords=groupBy==='registration'?new Map([...model.registrations].map(([id,rs])=>[id,registrationRecord(id,rs,model)])):new Map();
  const roGroups=group(rows,'ROID'),roRecords=new Map([...roGroups].map(([id,rs])=>[id,roWithoutSubmission(id,rs,model)])),appStates=new Map([...group(rows,'AppID')].map(([id,rs])=>[id,scalar(rs,'AppStatus')]));
  // Exclusion belongs to the canonical record. Filtering individual membership
  // rows would hide the inactive side of a conflicting state from the diagram.
- model.rowExcluded=new Map(rows.map(r=>{const sub=model.submissions.get(text(r.SubID)),ro=roRecords.get(text(r.ROID)),app=appStates.get(text(r.AppID));return [r,sub?sub.excluded:ro?ro.excluded:inactive.has(app?app.value:norm(r.AppStatus))];}));
+ model.rowExcluded=new Map(rows.map(r=>{const sub=model.submissions.get(text(r.SubID)),ro=roRecords.get(text(r.ROID)),app=appStates.get(text(r.AppID)),registration=model.registrationRecords.get(text(r.RegistrationID));return [r,groupBy==='registration'&&registration?registration.excluded:sub?sub.excluded:ro?ro.excluded:inactive.has(app?app.value:norm(r.AppStatus))];}));
  for(const [id,rs]of group(rows,grouping.field)){
-  const status=scalar(rs,grouping.state),change={id,groupBy,grouping,rows:rs,status:status.label,statusKey:status.value,closed:['completed','closed','canceled','cancelled','closed state','cancelled state','inactive state','inactive','archived','withdrawn'].includes(status.value),issues:[],countries:[],project:vals(rs,'ChangeProjectID'),qms:vals(rs,groupBy==='change'?'ChangeQMS':'EventQMS'),products:vals(rs,'Product'),sites:unique([...vals(rs,'Manufacturer'),...vals(rs,'RegistrationManufacturingSite')]),units:vals(rs,'BusinessUnit'),implementation:dateField(rs,'ChangePlannedImplementation',asOf),eventCompletion:dateField(rs,'EventPlannedCompletion',asOf),created:dateField(rs,grouping.created,asOf)};
+  const status=scalar(rs,grouping.state),change={id,groupBy,grouping,rows:rs,status:status.label,statusKey:status.value,closed:['closed','canceled','cancelled','closed state','cancelled state','inactive state','inactive','archived','withdrawn',...(!LEAF_GROUPINGS.has(groupBy)?['completed']:[])].includes(status.value),issues:[],countries:[],project:vals(rs,'ChangeProjectID'),qms:vals(rs,groupBy==='change'?'ChangeQMS':'EventQMS'),products:vals(rs,'Product'),sites:unique([...vals(rs,'Manufacturer'),...vals(rs,'RegistrationManufacturingSite')]),units:vals(rs,'BusinessUnit'),implementation:dateField(rs,'ChangePlannedImplementation',asOf),eventCompletion:dateField(rs,'EventPlannedCompletion',asOf),created:dateField(rs,grouping.created,asOf)};
   change.planningDates=planningDates(change.implementation,change.eventCompletion);
   if(status.conflict)change.issues.push('Conflicting '+grouping.singular+' states');
   const countries=new Map(),countryNamesByRow=new Map(),get=name=>{const k=countryNorm(name)||'?';if(!countries.has(k))countries.set(k,makeCountry(name));return countries.get(k);},assign=(r,c)=>{c.rows.push(r);countryNamesByRow.set(r,c.key==='?'?'':c.name);};
+  if(groupBy==='registration'){
+   const registration=model.registrationRecords.get(id),c=get(registration.country?registration.countryLabel:'');change.registration=registration;change.issues.push(...registration.linkIssues);c.registrationItems.push(registration);for(const r of rs)assign(r,c);
+  }else{
   for(const [sid,subRows] of group(rs,'SubID')){const sub=model.submissions.get(sid),c=get(sub.country?sub.countryLabel:'');c.submissions.push(sub);for(const r of subRows)assign(r,c);}
   for(const [rid,rr]of group(rs,'ROID')){
    const ro=roRecords.get(rid),subIDs=vals(rr,'SubID');
@@ -164,13 +198,14 @@ export function analyze(rows,options={}){
    for(const r of rr)if(!text(r.SubID)){const c=buckets.size===1?[...buckets.values()][0]:buckets.get(countryNorm(r.Country))||get('');if(!c.roIDs.includes(rid))c.roIDs.push(rid);assign(r,c);}
   }
   for(const r of rs)if(!text(r.SubID)&&!text(r.ROID)){const name=text(r.Country)||(groupBy==='change'?(text(r.ExpectedResponseCountry)||text(r.AssessmentCountry)||text(r.RegistrationCountry)):'');assign(r,get(name));}
+  }
   // Keep the original rows intact for source Details while exposing the same
   // country assignment to scoping and the interactive relationship diagram.
   change.countryForRow=r=>countryNamesByRow.get(r)??'';
-  for(const e0 of responses.resolve(rs)){const e={...e0,countryKey:countryNorm(e0.countryKey)};if(groupBy!=='change'&&!countries.has(e.countryKey))continue;const responseCountries=unique(e.responses.map(r=>countryNorm(r.AssessmentCountry)).filter(Boolean));if(e.returned&&responseCountries.some(n=>n!==e.countryKey)){e.issue='Response country conflicts with expected country';e.returned=false;}const c=get(e.countryKey?e.country:'');c.requirements.push(e);}
+  for(const e0 of LEAF_GROUPINGS.has(groupBy)?[]:responses.resolve(rs)){const e={...e0,countryKey:countryNorm(e0.countryKey)};if(groupBy!=='change'&&!countries.has(e.countryKey))continue;const responseCountries=unique(e.responses.map(r=>countryNorm(r.AssessmentCountry)).filter(Boolean));if(e.returned&&responseCountries.some(n=>n!==e.countryKey)){e.issue='Response country conflicts with expected country';e.returned=false;}const c=get(e.countryKey?e.country:'');c.requirements.push(e);}
   if(!countries.size)get('');
   const expectedCount=scalar(rs,'ChangeResponseCount');const n=Number(expectedCount.value);
-  if(expectedCount.conflict||expectedCount.value&&(!Number.isInteger(n)||n<0))change.issues.push('Invalid / conflicting source response count');
+  if(!LEAF_GROUPINGS.has(groupBy)&&(expectedCount.conflict||expectedCount.value&&(!Number.isInteger(n)||n<0)))change.issues.push('Invalid / conflicting source response count');
   change.countries=[...countries.values()].map(c=>finishCountry(c,change,model));
   if(change.closed&&change.countries.some(c=>!c.complete&&!c.excluded))change.issues.push('Source '+grouping.singular+' is closed / inactive but linked country work is incomplete');
   model.changes.push(change);
@@ -198,24 +233,24 @@ function subtypeScope(change,model,selected){
  if(!model.mapped.has('EventSubtype')||!selected.size)return change;
  const rows=change.rows.filter(row=>eventSubtypeMatches(row,model.eventIndex,selected));
  if(!rows.length)return null;if(rows.length===change.rows.length)return change;
- const accepted=new Set(rows),requirements=responses.resolve(rows).map(e0=>{const e={...e0,countryKey:countryNorm(e0.countryKey)};const responseCountries=unique(e.responses.map(r=>countryNorm(r.AssessmentCountry)).filter(Boolean));if(e.returned&&responseCountries.some(n=>n!==e.countryKey)){e.issue='Response country conflicts with expected country';e.returned=false;}return e;});
+ const accepted=new Set(rows),requirements=(LEAF_GROUPINGS.has(model.groupBy)?[]:responses.resolve(rows)).map(e0=>{const e={...e0,countryKey:countryNorm(e0.countryKey)};const responseCountries=unique(e.responses.map(r=>countryNorm(r.AssessmentCountry)).filter(Boolean));if(e.returned&&responseCountries.some(n=>n!==e.countryKey)){e.issue='Response country conflicts with expected country';e.returned=false;}return e;});
  const scoped={...change,rows,project:vals(rows,'ChangeProjectID'),qms:vals(rows,change.groupBy==='change'?'ChangeQMS':'EventQMS'),products:vals(rows,'Product'),sites:unique([...vals(rows,'Manufacturer'),...vals(rows,'RegistrationManufacturingSite')]),units:vals(rows,'BusinessUnit'),implementation:dateField(rows,'ChangePlannedImplementation',model.asOf),eventCompletion:dateField(rows,'EventPlannedCompletion',model.asOf)};
  scoped.planningDates=planningDates(scoped.implementation,scoped.eventCompletion);
  scoped.countries=change.countries.map(country=>{
   const membership=country.rows.filter(row=>accepted.has(row)),reqs=requirements.filter(e=>(e.countryKey||'?')===country.key);
   if(!membership.length&&!reqs.length)return null;
-  const subIDs=new Set(vals(membership,'SubID')),roIDs=new Set(vals(membership,'ROID'));
-  return finishCountry({...makeCountry(country.name),key:country.key,rows:membership,requirements:reqs,submissions:country.submissions.filter(s=>subIDs.has(s.id)),roItems:country.roItems.filter(ro=>roIDs.has(ro.id)),roIDs:[...roIDs]},scoped,model);
+  const subIDs=new Set(vals(membership,'SubID')),roIDs=new Set(vals(membership,'ROID')),regIDs=new Set(vals(membership,'RegistrationID'));
+  return finishCountry({...makeCountry(country.name),key:country.key,rows:membership,requirements:reqs,submissions:country.submissions.filter(s=>subIDs.has(s.id)),roItems:country.roItems.filter(ro=>roIDs.has(ro.id)),registrationItems:country.registrationItems.filter(reg=>regIDs.has(reg.id)),roIDs:[...roIDs]},scoped,model);
  }).filter(Boolean);
  return scoped;
 }
 function regionCountry(country,change,model,regions){
  if(!regions.size)return country;
  const rows=country.rows.filter(r=>regions.has(regionValue(r)));if(!rows.length)return null;
- const subIDs=new Set(vals(rows,'SubID')),roIDs=new Set(vals(rows,'ROID'));
+ const subIDs=new Set(vals(rows,'SubID')),roIDs=new Set(vals(rows,'ROID')),regIDs=new Set(vals(rows,'RegistrationID'));
  // Keep canonical evidence from all delivered rows. Region selects memberships,
  // not which state/date values are allowed to resolve the record.
- return finishCountry({...makeCountry(country.name),key:country.key,rows,requirements:country.requirements,submissions:country.submissions.filter(s=>subIDs.has(s.id)),roItems:country.roItems.filter(r=>roIDs.has(r.id)),roIDs:[...roIDs]},change,model);
+ return finishCountry({...makeCountry(country.name),key:country.key,rows,requirements:country.requirements,submissions:country.submissions.filter(s=>subIDs.has(s.id)),roItems:country.roItems.filter(r=>roIDs.has(r.id)),registrationItems:country.registrationItems.filter(reg=>regIDs.has(reg.id)),roIDs:[...roIDs]},change,model);
 }
 function scopedRecordRows(change,countries,model,state,regions){
  const countryKeys=new Set(countries.map(x=>x.key));
@@ -231,7 +266,7 @@ function searchMatches(change,terms,model){
  // creates a new model, so refreshing in-place rows cannot reuse stale text.
  const cache=model.searchRows||(model.searchRows=new WeakMap());
  const values=[searchText(change.id),searchText(change.status),...(change.eventContexts||[]).flatMap(event=>[event.id,...event.descriptions,...event.qms,...event.subtypes].map(searchText)),...change.countries.map(c=>searchText(c.name)),...change.scopedRows.map(row=>{
-  if(!cache.has(row))cache.set(row,SEARCH_FIELDS.map(field=>searchText(row[field])).filter(Boolean).join('\n'));
+  if(!cache.has(row))cache.set(row,SEARCH_FIELDS.filter(field=>!LEAF_GROUPINGS.has(model.groupBy)||!['EventDescription','EventQMS'].includes(field)).map(field=>searchText(row[field])).filter(Boolean).join('\n'));
   return cache.get(row);
  })];
  return terms.every(term=>values.some(value=>value.includes(term)));
@@ -251,8 +286,8 @@ export function derive(model,state={}){
   candidates.sort((a,b)=>dueOrder(a,b,state.sort==='due'?state.direction:'desc'));
   const next=candidates.find(x=>!['complete','excluded'].includes(x.stage))||candidates[0]||null;
   const attention=c.issues.length>0||countries.some(x=>x.attention),done=countries.filter(x=>x.complete).length;
-  const scopedRows=scopedRecordRows(c,countries,model,state,selections.region),related=relatedItems(scopedRows),eventContexts=eventContextsForRows(scopedRows,model.eventIndex);
-  return {...c,countries,flags,next,attention,done,total:countries.length,scopedRows,related,eventContexts,eventDescriptions:unique(eventContexts.flatMap(event=>event.descriptions)),eventQMS:unique(eventContexts.flatMap(event=>event.qms)),eventSubtypes:unique(eventContexts.flatMap(event=>event.subtypes)),catalogCodes:vals(scopedRows,'CatalogNumber'),scopeNote:'Country progress for the matching '+model.grouping.singular};
+  const scopedRows=scopedRecordRows(c,countries,model,state,selections.region),related=relatedItems(scopedRows),eventContexts=eventContextsForRows(scopedRows,model.eventIndex,model.groupBy),eventQMS=unique(eventContexts.flatMap(event=>event.qms));
+  return {...c,...(LEAF_GROUPINGS.has(model.groupBy)?{qms:eventQMS}:{}),countries,flags,next,attention,done,total:countries.length,scopedRows,related,eventContexts,eventDescriptions:unique(eventContexts.flatMap(event=>event.descriptions)),eventQMS,eventSubtypes:unique(eventContexts.flatMap(event=>event.subtypes)),catalogCodes:vals(scopedRows,'CatalogNumber'),scopeNote:'Country progress for the matching '+model.grouping.singular};
  }).filter(c=>c.total>0&&searchMatches(c,searchTerms,model)),mainColumns,state.columnFilters);
  const counts=Object.fromEntries(queueDefinitions.map(([k])=>[k,changes.filter(c=>c.flags[k]).length]));
  const shown=changes.filter(c=>(state.view==='all'||c.attention)&&(state.queue==='all'||c.flags[state.queue]));

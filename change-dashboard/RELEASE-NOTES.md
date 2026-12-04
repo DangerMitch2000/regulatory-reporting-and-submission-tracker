@@ -1,4 +1,14 @@
-# Change Dashboard 1.12.0 — compact multi-select filters and descriptions
+# Change Dashboard 1.13.0 — six record views
+
+- Adds RO, Submission and Registration to View by, with one record type selected at a time.
+- Uses each type's own ID and state for rows, counts and filtering.
+- Preserves compact multi-select filters, descriptions and related diagrams.
+- Keeps Event as the default view, Business unit ID and the existing subtype defaults.
+- Retains all 72 field roles and existing mappings.
+
+Import **change-dashboard-1.13.0.0.pbiviz**, replacing the existing visual.
+
+## Change Dashboard 1.12.0 — compact multi-select filters and descriptions
 
 - Starts with a compact filter bar and active-selection summary; the full filter panel opens on demand.
 - Adds multi-selection to Manufacturing site, Product, Business unit, Commercial region, Country and State, alongside Catalog code and Event subtype.
