@@ -20,8 +20,22 @@ export const names = Object.freeze({
 export const DEFAULT_STATE = Object.freeze({
   states: Object.freeze(['Approved', 'Conditionally Approved']), products: Object.freeze([]),
   sites: Object.freeze([]), units: Object.freeze([]), countries: Object.freeze([]),
-  expiry: 'all', search: ''
+  expiry: 'all', search: '', siteFocus: null
 });
+export const SITE_DEFINITIONS = Object.freeze([
+  { key: 'ABO', label: 'ABO', name: 'ABO', color: '#3b82f6' },
+  { key: 'ADJ', label: 'ADJ', name: 'ADJ', color: '#14b8a6' },
+  { key: 'ADK', label: 'ADK', name: 'ADK', color: '#f59e0b' },
+  { key: 'AJG', label: 'AJG', name: 'AJG', color: '#a78bfa' },
+  { key: 'ARDG', label: 'ARDG', name: 'ARDG', color: '#f472b6' },
+  { key: 'SCR', label: 'SCR', name: 'Abbott Diagnostics Scarborough, Inc.', color: '#84cc16' }
+].map(Object.freeze));
+const EXTRA_SITE_DEFINITIONS = Object.freeze([
+  Object.freeze({ key: 'other', label: 'Other', name: 'Other recorded sites', color: '#94a3b8' }),
+  Object.freeze({ key: 'unassigned', label: 'Unassigned', name: 'No recorded site', color: '#64748b' })
+]);
+const SITE_SOURCE_FIELDS = Object.freeze(['Manufacturer', 'RegistrationManufacturingSite']);
+const SITE_KEY_BY_NAME = new Map(SITE_DEFINITIONS.map(site => [site.name, site.key]));
 export const STATE_NAMES = Object.freeze(['Approved', 'Conditionally Approved', 'Expired',
   'Planned', 'Rejected', 'Withdrawn', 'Canceled', 'Not recorded', 'Conflicting values']);
 const DAY = 86400000;
@@ -232,7 +246,7 @@ function makeRecord(id, rows, now, missingKey = '') {
     ...memberships(rows), rows };
 }
 
-export function analyze(sourceRows, { countries = [], now = new Date() } = {}) {
+export function analyze(sourceRows, { countries = [], now = new Date(), mappedFields } = {}) {
   const parsedNow = parseDate(now instanceof Date || typeof now === 'string' ? now : new Date(now));
   if (parsedNow.kind !== 'dated') throw new Error('A valid current calendar date is required.');
   const today = parsedNow.value, catalog = countries.map(country => ({ ...country, id: String(country.id) }));
@@ -254,7 +268,9 @@ export function analyze(sourceRows, { countries = [], now = new Date() } = {}) {
   const options = { products: members.products, sites: members.sites, units: members.units,
     states: sorted([...STATE_NAMES, ...records.map(record => record.state)]),
     countries: catalog.filter(country => presentCountryIds.has(country.id)).map(({ id, name }) => ({ id, name })).sort((a, b) => compare(a.name, b.name)) };
-  return { records, missingIDRecords, review, options, countries: catalog, now: today, rows,
+  const mapped = Array.isArray(mappedFields) ? unique(mappedFields) : FIELD_NAMES.filter(field =>
+    (sourceRows || []).some(row => Object.prototype.hasOwnProperty.call(row, field)));
+  return { records, missingIDRecords, review, options, countries: catalog, now: today, rows, mappedFields: mapped,
     sourceRowCount: rows.length, missingIDRows: missingRows.length };
 }
 
@@ -263,10 +279,32 @@ function selection(value) {
   return new Set(Array.isArray(value) ? value.map(String) : value ? [String(value)] : []);
 }
 
+/** A delivered membership may name both a legal manufacturer and registration
+ * site. Never alias raw SCR to the full Scarborough source value. */
+export function siteKeysForRow(row) {
+  return unique(SITE_SOURCE_FIELDS.map(field => text(row[field])).filter(Boolean)
+    .map(name => SITE_KEY_BY_NAME.get(name) || 'other'));
+}
+
+function mappedSiteFields(model) {
+  return SITE_SOURCE_FIELDS.filter(field => model.mappedFields?.includes(field));
+}
+
+function rowsForSite(rows, key) {
+  if (!key || key === 'all') return rows;
+  if (key === 'unassigned') return rows.every(row => siteKeysForRow(row).length === 0) ? rows : [];
+  return rows.filter(row => siteKeysForRow(row).includes(key));
+}
+
+function projectRows(record, matchingRows) {
+  return matchingRows.length ? { ...record, matchingRows,
+    productFamilies: sorted(matchingRows.map(row => text(row.ProductFamily))) } : null;
+}
+
 export function derive(model, state = {}) {
   const filters = { ...DEFAULT_STATE, ...state }, states = selection(filters.states), products = selection(filters.products),
     sites = selection(filters.sites), units = selection(filters.units), countries = selection(filters.countries);
-  const query = norm(filters.search);
+  const query = norm(filters.search), focus = mappedSiteFields(model).length ? text(filters.siteFocus) : '';
   function matches(row) {
     const product = text(row.Product) || text(row.ProductID);
     if (products.size && !products.has(product)) return false;
@@ -280,14 +318,16 @@ export function derive(model, state = {}) {
   const expiryMatches = record => !filters.expiry || filters.expiry === 'all' || record.expiryStatus === filters.expiry;
   const project = record => {
     if (!expiryMatches(record)) return null;
-    const matchingRows = record.rows.filter(matches);
-    return matchingRows.length ? { ...record, matchingRows,
-      productFamilies: sorted(matchingRows.map(row => text(row.ProductFamily))) } : null;
+    return projectRows(record, rowsForSite(record.rows.filter(matches), focus));
   };
   const records = model.records.filter(record => !states.size || states.has(record.state)).map(project).filter(Boolean);
   // Review deliberately spans all registration states. Membership and expiry
   // filters still apply, and canonical conflicts cannot disappear through them.
   const review = model.review.map(project).filter(Boolean);
+  return summarizeResult(model, filters, records, review);
+}
+
+function summarizeResult(model, filters, records, review) {
   const aggregates = new Map(model.countries.map(country => [country.id, { id: country.id, name: country.name,
     count: 0, approvedCount: 0, expiringCount: 0, expiredCount: 0, noEndCount: 0, registrationIds: [] }]));
   for (const record of records) for (const id of record.countryIds) {
@@ -310,6 +350,37 @@ export function derive(model, state = {}) {
     noEnd: records.filter(record => record.expiryStatus === 'noend').length,
     review: review.length, missingIDRows: review.filter(record => record.missingID).reduce((sum, record) => sum + record.rowCount, 0) };
   return { records, countries: countryValues, kpis, review, options: model.options, matchedRows, state: filters };
+}
+
+/** Six exact source-site views plus explicit Other/Unassigned buckets. Shared
+ * registrations and countries can occur in multiple views; base totals are unique. */
+export function deriveSiteViews(model, state = {}) {
+  const base = derive(model, { ...state, siteFocus: null });
+  const mappedFields = mappedSiteFields(model), available = mappedFields.length > 0;
+  const definitions = [...SITE_DEFINITIONS, ...EXTRA_SITE_DEFINITIONS];
+  const buckets = new Map(definitions.map(site => [site.key, { records: [], review: [] }]));
+  function distribute(record, collection) {
+    const rowBuckets = new Map();
+    for (const row of record.matchingRows) for (const key of siteKeysForRow(row)) {
+      if (!rowBuckets.has(key)) rowBuckets.set(key, []);
+      rowBuckets.get(key).push(row);
+    }
+    // A blank duplicate row is not a second, unassigned registration when another
+    // matching membership supplies a site. Other filters establish this scope first.
+    if (!rowBuckets.size) rowBuckets.set('unassigned', record.matchingRows);
+    for (const [key, matchingRows] of rowBuckets) buckets.get(key)[collection].push(projectRows(record, matchingRows));
+  }
+  if (available) {
+    for (const record of base.records) distribute(record, 'records');
+    for (const record of base.review) distribute(record, 'review');
+  }
+  const views = definitions.map(definition => {
+    const bucket = buckets.get(definition.key);
+    return { ...definition, available, result: summarizeResult(model, { ...base.state, siteFocus: definition.key },
+      bucket.records, bucket.review) };
+  });
+  return { available, mappedFields, base, sites: views.slice(0, SITE_DEFINITIONS.length),
+    other: views[SITE_DEFINITIONS.length], unassigned: views[SITE_DEFINITIONS.length + 1] };
 }
 
 export function csvEscape(value) {

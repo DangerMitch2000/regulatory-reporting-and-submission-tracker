@@ -51,6 +51,7 @@ jobs:
           node geography-test.cjs
           node logic-test.mjs
           node registration-list-test.mjs
+          node site-view-test.mjs
           npm --prefix powerbi run typecheck
           node host-test.cjs
           node browser-test.cjs
@@ -64,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          cp powerbi/dist/*.pbiviz release/registration-coverage-map-1.0.4.0.pbiviz
+          cp powerbi/dist/*.pbiviz release/registration-coverage-map-1.1.0.0.pbiviz
           cp README.md release/REGISTRATION-COVERAGE-MAP-INSTALL.md
           cp RELEASE-NOTES.md release/RELEASE-NOTES.md
           cp THIRD-PARTY-NOTICES.md release/THIRD-PARTY-NOTICES.md
@@ -72,12 +73,14 @@ jobs:
           cp .test-artifacts/preview-dark.png release/registration-coverage-map-dark.png
           cp .test-artifacts/preview-light.png release/registration-coverage-map-light.png
           cp .test-artifacts/preview-compact.png release/registration-coverage-map-compact.png
-          tar --exclude=./release --exclude=./node_modules --exclude=./powerbi/node_modules --exclude=./powerbi/.tmp --exclude=./powerbi/dist --exclude=./.test-artifacts --exclude=./.git -czf release/registration-coverage-map-1.0.4-source.tar.gz .
+          cp .test-artifacts/host/package-sites-by-site-1280.png release/registration-map-by-site.png
+          cp .test-artifacts/host/package-sites-overview-1920.png release/registration-map-site-overview.png
+          tar --exclude=./release --exclude=./node_modules --exclude=./powerbi/node_modules --exclude=./powerbi/.tmp --exclude=./powerbi/dist --exclude=./.test-artifacts --exclude=./.git -czf release/registration-coverage-map-1.1.0-source.tar.gz .
           cd release
           find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: registration-coverage-map-1.0.4
+          name: registration-coverage-map-1.1.0
           path: registration-map/release/
       - name: Preserve verified browser previews
         uses: actions/upload-artifact@v4
@@ -90,10 +93,10 @@ jobs:
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish) ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-           contains(github.event.head_commit.message, '[publish registration-map-v1.0.4]'))
+           contains(github.event.head_commit.message, '[publish registration-map-v1.1.0]'))
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: registration-map-v1.0.4
+          RELEASE_TAG: registration-map-v1.1.0
         run: |
           set -euo pipefail
           # Retry transient GitHub failures. Draft discovery uses the complete
@@ -155,14 +158,20 @@ jobs:
           if [ -z "$release_id" ]; then
             # If GitHub accepted creation but lost the response, rediscover the
             # existing draft before treating a retry's duplicate error as failure.
-            if ! retry_gh release create "$tag" --verify-tag --target "$tag_commit" --draft --prerelease --title 'Registration Coverage Map 1.0.4' --notes-file RELEASE-NOTES.md; then
+            if ! retry_gh release create "$tag" --verify-tag --target "$tag_commit" --draft --prerelease --title 'Registration Coverage Map 1.1.0' --notes-file RELEASE-NOTES.md; then
               release_id=$(find_release)
               if [ -z "$release_id" ]; then
                 echo "Draft creation failed and the complete release list contains no matching draft." >&2
                 exit 1
               fi
             fi
-            release_id=$(find_release)
+            # GitHub's release list can briefly lag successful draft creation.
+            # Retry read-only discovery while retaining the identity/public checks.
+            for discovery_attempt in 1 2 3 4 5; do
+              release_id=$(find_release)
+              if [ -n "$release_id" ]; then break; fi
+              sleep "$((discovery_attempt * 2))"
+            done
             if [ -z "$release_id" ]; then
               echo "The created draft could not be rediscovered; refusing asset changes." >&2
               exit 1

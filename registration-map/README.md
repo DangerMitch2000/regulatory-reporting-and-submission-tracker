@@ -1,8 +1,8 @@
-# Registration Coverage Map 1.0.4
+# Registration Coverage Map 1.1.0
 
 A separate Power BI visual for exploring registration coverage by country. Filter products, legal or registration manufacturing sites, business units, registration states, countries and expiry dates. Select a country to inspect registrations, copy their IDs or export the filtered list.
 
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.0.4/registration-coverage-map-1.0.4.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
+[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.1.0/registration-coverage-map-1.1.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
 
 The demo uses fictional data. This is an uncertified preview, with a separate visual identity from the Regulatory Tracker and other repository visuals. Its world geometry is bundled; the map makes no runtime requests to a map provider and requires no API key.
 
@@ -21,7 +21,7 @@ The main title uses **Wallace Sans Light** at weight 300. Body text, map labels,
 
 ## Import and map fields
 
-1. Download **registration-coverage-map-1.0.4.0.pbiviz**.
+1. Download **registration-coverage-map-1.1.0.0.pbiviz**.
 2. In Power BI Desktop, use **Visualizations (…) → Import a visual from a file** and select the package. Add **Registration Coverage Map** to a report page.
 3. Map **Registration ID**, **Registration country** and **Registration state**. Map Product, Site and Business Unit fields to enable the requested filters. Use the source columns; their source names do not need changing.
 4. Add other fields from the table below as available. Date fields must use raw Date/DateTime columns, not automatic Date hierarchies. Use **Don’t summarize** for identifiers.
@@ -49,6 +49,16 @@ The main title uses **Wallace Sans Light** at weight 300. Body text, map labels,
 
 Use relationships that deliver real registration/product/site memberships. Do not turn on **Show items with no data** to manufacture combinations. This visual receives the rows Power BI supplies; it cannot repair an ambiguous model relationship or recover rows excluded by report filters.
 
+## Map views
+
+- **Coverage** opens by default and colours countries by their distinct matching registration count.
+- **By site** uses a clickable colour legend to focus the map, counts and registration list on one site.
+- **Site overview** shows six maps in a responsive grid, with distinct country and registration counts for each site. Select a country in a panel to inspect that site's registrations. The grid opens with the side list hidden to give the maps more room; selecting a country opens the list.
+
+The six main sites are **ABO, ADJ, ADK, AJG, ARDG and SCR (Scarborough)**. The SCR panel uses the source value **Abbott Diagnostics Scarborough, Inc.** A separate raw source value of SCR is not silently merged into that site. **Other** keeps non-main source sites available; **Unassigned** includes records with no usable site in their matching memberships. Map either Legal manufacturer or Registration manufacturing site to enable site views.
+
+Each registration is counted once per site. Shared registrations and countries can appear in more than one panel, so site totals must not be added together. The overview's summary counts remain distinct across all matching records. Existing filters still apply, and a site selection must match the same source membership row as the product and business-unit filters. Conflicting country or state evidence stays flagged for review.
+
 ## Interactions
 
 - The **Site** column shows sites from the matching source memberships. Legal-manufacturer and registration-site evidence remain distinct in Details. Blank sites show **Not recorded**; the visual does not assign a site from another record.
@@ -73,6 +83,6 @@ Windowed Power BI data delivery is supported. Loading or host limits show an exp
 
 ## Development
 
-From the repository root, first run `cd registration-map`. Run `node build.cjs`, install dependencies in `powerbi/`, and run `node prepare-preview.cjs`. Verification commands: `node --test logic-test.mjs`, `node registration-list-test.mjs`, `node geography-test.cjs`, `node host-test.cjs`, `node browser-test.cjs` and `node host-browser-test.cjs`. The release workflow also typechecks, builds and inspects the packaged visual; publishing requires a manual run with **publish** enabled or the explicit versioned publication marker on a main-branch commit. Synthetic tests do not substitute for testing the report’s actual source model and tenant configuration.
+From the repository root, first run `cd registration-map`. Run `node build.cjs`, install dependencies in `powerbi/`, and run `node prepare-preview.cjs`. Verification commands: `node --test logic-test.mjs`, `node registration-list-test.mjs`, `node site-view-test.mjs`, `node geography-test.cjs`, `node host-test.cjs`, `node browser-test.cjs` and `node host-browser-test.cjs`. The release workflow also typechecks, builds and inspects the packaged visual; publishing requires a manual run with **publish** enabled or the explicit versioned publication marker on a main-branch commit. Synthetic tests do not substitute for testing the report’s actual source model and tenant configuration.
 
 See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for pinned Natural Earth geometry and public-domain provenance. Boundaries follow that dataset’s published cartographic view; country colouring reflects supplied records.

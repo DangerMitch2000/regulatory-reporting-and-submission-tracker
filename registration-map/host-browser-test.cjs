@@ -213,14 +213,17 @@ async function run({packaged, checks} = {}) {
     await page.clock.setFixedTime(new Date('2026-11-04T12:00:00Z'));
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
     const listChecks=require('./registration-list-browser-checks.cjs');
-    await listChecks.registrationListChecks(page,{artifacts,packaged:!!packaged});
+    const siteChecks=require('./site-views-browser-checks.cjs');
+    if(!checks||checks==='registration-list')await listChecks.registrationListChecks(page,{artifacts,packaged:!!packaged});
+    if(!checks||checks==='site-views')await siteChecks.siteViewChecks(page,{artifacts,packaged:!!packaged});
     const touch=await browser.newPage({viewport:{width:390,height:960},hasTouch:true,timezoneId:'Europe/Dublin'});
     touch.on('pageerror',error=>errors.push(error.message));
     touch.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
     await touch.clock.setFixedTime(new Date('2026-11-04T12:00:00Z'));
     await touch.goto('http://127.0.0.1:'+server.address().port+'/');
-    await listChecks.registrationListTouchChecks(touch,{artifacts,packaged:!!packaged});await touch.close();
-    if(checks==='registration-list'){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
+    if(!checks||checks==='registration-list')await listChecks.registrationListTouchChecks(touch,{artifacts,packaged:!!packaged});
+    if(!checks||checks==='site-views')await siteChecks.siteViewTouchChecks(touch,{artifacts,packaged:!!packaged});await touch.close();
+    if(checks){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     await businessUnitStartupChecks(page);
     await productFamilyChecks(page, packaged);
     await page.evaluate(() => coverageHarness.create('first'));
