@@ -1,7 +1,7 @@
 /* Reproducible, separate Registration Coverage Map Power BI project. */
 const fs = require('node:fs'), path = require('node:path'), {pathToFileURL} = require('node:url');
 const root = __dirname, out = path.join(root, 'powerbi');
-const VERSION = '1.1.1', PACKAGE_VERSION = '1.1.1.0';
+const VERSION = '1.2.0', PACKAGE_VERSION = '1.2.0.0';
 const GUID = 'registrationCoverageMapC34DF5A6F82049BE968C22E8D9EF6031';
 function write(name, value) {
   const file = path.join(out, name);
@@ -10,7 +10,7 @@ function write(name, value) {
 }
 async function build() {
   const {roles, names} = await import(pathToFileURL(path.join(root, 'logic.mjs')).href);
-  if (roles.length !== 19 || new Set(roles).size !== 19) throw Error('Expected 19 distinct registration-map field roles.');
+  if (roles.length !== 29 || new Set(roles).size !== 29) throw Error('Expected 29 distinct registration-map field roles.');
   write('package.json', {
     name: 'registration-coverage-map', version: VERSION, private: true,
     scripts: {typecheck: 'tsc --noEmit', package: 'pbiviz package'},
@@ -20,7 +20,7 @@ async function build() {
   write('pbiviz.json', {
     visual: {name: 'registrationCoverageMap', displayName: 'Registration Coverage Map', guid: GUID,
       visualClassName: 'Visual', version: PACKAGE_VERSION,
-      description: 'Offline country coverage from distinct registrations, with country drilldown, product and manufacturer filters, expiry horizon, accessible table view and data-quality diagnostics.',
+      description: 'Offline registration coverage and annual activity: distinct submissions, RO approvals, renewals and key milestones, with site filters, expiry horizon and source-data review.',
       supportUrl: 'https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/issues',
       gitHubUrl: 'https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker'},
     apiVersion: '5.11.0', author: {name: 'Dualta Mitchell', email: 'dualtamitchell@gmail.com'},
@@ -29,12 +29,12 @@ async function build() {
   write('capabilities.json', {
     suppressDefaultTitle: true, privileges: [{name: 'ExportContent', essential: false}],
     dataRoles: roles.map(name => ({name, displayName: names[name] || name, kind: 'Grouping',
-      description: ['RegistrationStart', 'RegistrationEnd'].includes(name) ? 'Use a raw date column, not a date hierarchy. Do not summarize.' : 'Map the source column; no renaming is necessary. Do not summarize.'})),
+      description: ['RegistrationStart', 'RegistrationEnd', 'ActualSubmission', 'ActualApproval', 'LatestSubmission', 'LatestApproval', 'RegistrationRenewalTarget'].includes(name) ? 'Use a raw date column, not a date hierarchy. Do not summarize.' : 'Map the source column; no renaming is necessary. Do not summarize.'})),
     dataViewMappings: [{conditions: [Object.fromEntries(roles.map(name => [name, {max: 1}]))], table: {rows: {select: roles.map(role => ({for: {in: role}})), dataReductionAlgorithm: {window: {count: 30000}}}}}],
     objects: {}, supportsHighlight: false, supportsKeyboardFocus: true, supportsEmptyDataView: true, sorting: {default: {}}
   });
   write('tsconfig.json', {compilerOptions: {allowJs: true, checkJs: false, allowSyntheticDefaultImports: true, esModuleInterop: true, resolveJsonModule: true, target: 'es2022', module: 'esnext', moduleResolution: 'node', sourceMap: true, outDir: './.tmp/build', declaration: false, skipLibCheck: true, lib: ['es2022', 'dom']}, files: ['src/visual.ts']});
-  for (const name of ['logic.mjs', 'ui.mjs', 'geography.json', 'visual.ts']) write('src/' + name, fs.readFileSync(path.join(root, name)));
+  for (const name of ['logic.mjs', 'activity.mjs', 'activity-ui.mjs', 'ui.mjs', 'geography.json', 'visual.ts']) write('src/' + name, fs.readFileSync(path.join(root, name)));
   write('style/visual.less', fs.readFileSync(path.join(root, 'styles.css')));
   for (const name of ['README.md', 'RELEASE-NOTES.md', 'THIRD-PARTY-NOTICES.md']) if (fs.existsSync(path.join(root, name))) write(name, fs.readFileSync(path.join(root, name)));
   // A tiny deterministic RGBA map-mark icon, requiring no external asset service.

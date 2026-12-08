@@ -2,18 +2,23 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const {dependency} = require('./test-tools.cjs');
 (async () => {
   const dir = path.join(__dirname, 'powerbi/dist');
-  const packages = fs.readdirSync(dir).filter(name => name.endsWith('.1.1.1.0.pbiviz'));
-  assert.equal(packages.length, 1, 'Exactly one Registration Coverage Map 1.1.1.0 package should be built');
+  const packages = fs.readdirSync(dir).filter(name => name.endsWith('.1.2.0.0.pbiviz'));
+  assert.equal(packages.length, 1, 'Exactly one Registration Coverage Map 1.2.0.0 package should be built');
   const zip = await dependency('jszip').loadAsync(fs.readFileSync(path.join(dir, packages[0])));
   const manifest = JSON.parse(await zip.file('package.json').async('string'));
   const resource = manifest.resources.find(entry => entry.file.endsWith('.pbiviz.json'));
   const pkg = JSON.parse(await zip.file(resource.file).async('string'));
   const {roles} = await import('./logic.mjs');
   assert.equal(pkg.visual.guid, 'registrationCoverageMapC34DF5A6F82049BE968C22E8D9EF6031');
-  assert.equal(pkg.visual.version, '1.1.1.0');
+  assert.equal(pkg.visual.version, '1.2.0.0');
   assert.equal(pkg.visual.displayName, 'Registration Coverage Map');
   assert.equal(pkg.apiVersion, '5.11.0');
   assert.deepEqual(pkg.capabilities.dataRoles.map(role => role.name), roles);
+  const {COVERAGE_ROLES,ACTIVITY_ROLES,ROLE_CONTRACT}=require('./activity-browser-checks.cjs');
+  assert.deepEqual([...roles],ROLE_CONTRACT,'The original19 role names/order are preserved and exactly10 Activity roles are appended');
+  assert.deepEqual(pkg.capabilities.dataRoles.slice(0,19).map(role=>role.name),COVERAGE_ROLES);
+  assert.equal(pkg.capabilities.dataViewMappings[0].conditions[0].RegistrationID.min||0,0,'Activity-only reports can deliver rows without a registration mapping');
+  for(const name of ACTIVITY_ROLES){assert.equal(pkg.capabilities.dataViewMappings[0].table.rows.select.some(item=>item.for?.in===name),true,name+' is mapped through the packaged table');assert.equal(pkg.capabilities.dataViewMappings[0].conditions[0][name].max,1);assert.equal(pkg.capabilities.dataViewMappings[0].conditions[0][name].min||0,0,name+' remains optional for old reports');}
   assert.equal(pkg.capabilities.dataRoles.find(role => role.name === 'ProductFamily').displayName, 'Product family');
   assert.equal(pkg.capabilities.dataViewMappings[0].table.rows.select.some(item => item.for?.in === 'ProductFamily'), true);
   assert.equal(pkg.capabilities.dataViewMappings[0].conditions[0].ProductFamily.max, 1);
@@ -25,5 +30,5 @@ const {dependency} = require('./test-tools.cjs');
   assert.ok(pkg.content.css.length > 1000, 'Styles are included in the .pbiviz');
   assert.match(pkg.content.js, /Ireland/); assert.match(pkg.content.js, /RegistrationCountry/);
   await require('./host-browser-test.cjs').run({packaged: pkg});
-  console.log('PASS package: distinct identity/version, pinned API, 19 roles, optional export privilege, 30,000-row window, bundled offline geography and CSS.');
+  console.log('PASS package: distinct identity/version, pinned API, preserved19+10 optional Activity roles, optional export privilege, 30,000-row window, bundled offline geography and CSS.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

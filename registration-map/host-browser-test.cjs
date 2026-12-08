@@ -215,11 +215,13 @@ async function run({packaged, checks} = {}) {
     const listChecks=require('./registration-list-browser-checks.cjs');
     const siteChecks=require('./site-views-browser-checks.cjs');
     const overviewChecks=require('./overview-layout-browser-checks.cjs');
+    const activityChecks=require('./activity-browser-checks.cjs');
     if(!checks||checks==='site-views'||checks==='overview-layout'||checks==='filter-reopen')await siteChecks.siteFilterReopenChecks(page);
     if(checks==='filter-reopen'){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     if(!checks||checks==='registration-list')await listChecks.registrationListChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='site-views')await siteChecks.siteViewChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='overview-layout')await overviewChecks.overviewLayoutChecks(page,{artifacts,packaged:!!packaged});
+    if(!checks||checks==='activity')await activityChecks.activityChecks(page,{artifacts,packaged:!!packaged});
     const touch=await browser.newPage({viewport:{width:390,height:960},hasTouch:true,timezoneId:'Europe/Dublin'});
     touch.on('pageerror',error=>errors.push(error.message));
     touch.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
@@ -227,7 +229,8 @@ async function run({packaged, checks} = {}) {
     await touch.goto('http://127.0.0.1:'+server.address().port+'/');
     if(!checks||checks==='registration-list')await listChecks.registrationListTouchChecks(touch,{artifacts,packaged:!!packaged});
     if(!checks||checks==='site-views'||checks==='site-touch')await siteChecks.siteViewTouchChecks(touch,{artifacts,packaged:!!packaged});
-    if(!checks||checks==='overview-layout')await overviewChecks.overviewLayoutTouchChecks(touch);await touch.close();
+    if(!checks||checks==='overview-layout')await overviewChecks.overviewLayoutTouchChecks(touch);
+    if(!checks||checks==='activity')await activityChecks.activityTouchChecks(touch);await touch.close();
     if(checks){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     await businessUnitStartupChecks(page);
     await productFamilyChecks(page, packaged);
@@ -313,7 +316,8 @@ async function run({packaged, checks} = {}) {
     await page.evaluate(() => coverageHarness.send('second', []));
     assert.equal(await page.locator('#second .host-notice').isHidden(), true, 'Empty filtered table clears loading state');
     await page.evaluate(() => coverageHarness.send('second', [], {noDataView: true}));
-    assert.match(await page.locator('#second .host-notice').textContent(), /Add fields/);
+    assert.equal(await page.locator('#second .host-notice').isHidden(), true);
+    assert.match(await page.locator('#second .map-notice').textContent(), /Map Registration ID.*registration coverage/);
     assert.deepEqual(errors, []); assert.deepEqual(external, [], 'The visual makes zero external runtime requests');
     const events = await page.evaluate(() => Object.values(coverageHarness.instances).flatMap(r => r.events));
     assert.equal(events.some(event => event.startsWith('failed:')), false, events.join('\n'));

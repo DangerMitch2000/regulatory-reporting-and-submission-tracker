@@ -16,7 +16,7 @@ const bucket = (views, key) => allViews(views).find(site => site.key === key).re
 const ids = result => result.records.map(record => record.id);
 
 test('Six stable site identities and colours use exact source names without silently aliasing SCR', () => {
-  assert.equal(FIELD_NAMES.length, 19, 'No new data role is required');
+  assert.equal(FIELD_NAMES.length, 29, 'Site views still use the original fields alongside the10 optional Activity roles');
   assert.deepEqual(SITE_DEFINITIONS.map(site => site.key), ['ABO', 'ADJ', 'ADK', 'AJG', 'ARDG', 'SCR']);
   assert.deepEqual(SITE_DEFINITIONS.map(site => site.name), ['ABO', 'ADJ', 'ADK', 'AJG', 'ARDG', scarborough]);
   assert.equal(new Set(SITE_DEFINITIONS.map(site => site.color)).size, 6);

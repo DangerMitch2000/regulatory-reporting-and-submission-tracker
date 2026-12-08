@@ -1,4 +1,14 @@
-# Registration Coverage Map 1.1.1
+# Registration Coverage Map 1.2.0
+
+- Adds an **Activity** view for annual distinct submissions, RO approvals, renewals approved and key milestones.
+- Uses explicit **Global Regulatory Objective Type = Renewal** and the RO's actual approval date for completed renewals.
+- Adds ten optional field roles, including key flag, actual/LBE dates, RO state/type, submission type and registration renewal planning.
+- Keeps upcoming plans separate from completed activity, exposes underlying records and marks unmapped inputs without inventing zero totals.
+- Preserves all existing field roles, the visual identity, Coverage as the default and the six-site map layouts.
+
+Import **registration-coverage-map-1.2.0.0.pbiviz** to replace the existing map, then add the new fields using the README mapping table. Existing registrations remain usable without those optional fields. The demo uses fictional data; this remains an uncertified preview.
+
+## Registration Coverage Map 1.1.1
 
 - Gives the six-site overview more map space with a compact header and collapsible filters.
 - Enlarges site names and counts for easier reading in presentations.

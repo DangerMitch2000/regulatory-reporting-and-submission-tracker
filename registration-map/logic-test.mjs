@@ -19,7 +19,7 @@ const model = rows => analyze(rows, { countries, now });
 const view = (rows, state = {}) => derive(model(rows), state);
 
 test('Power BI mapping retains exact fields and requires identifier plus country role', () => {
-  assert.equal(FIELD_NAMES.length, 19);
+  assert.equal(FIELD_NAMES.length, 29);
   assert.equal(roles, FIELD_NAMES);
   assert.equal(names.Manufacturer, 'Legal manufacturer');
   const mapped = mapTable({ columns: [{ roles: { RegistrationID: true } }, { roles: { Country: true } }], rows: [['R1', 'France']] });

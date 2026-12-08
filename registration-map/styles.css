@@ -95,3 +95,55 @@
 .registration-map[data-map-view=overview] .map-mini-world{min-height:160px}
 .registration-map[data-map-view=overview] .map-footer{font-size:11px}
 @media(pointer:coarse){.registration-map .map-overview-controls button,.registration-map[data-map-view=overview] .map-metric{min-height:44px}}
+
+/* Activity is a separate full-width work list; it does not crowd the maps. */
+.registration-map>.map-activity{display:flex;flex-direction:column;gap:8px;flex:1;min-height:320px;min-width:0;overflow:auto}
+.registration-map .map-activity-heading,.registration-map .map-activity-list-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
+.registration-map .map-activity-heading h2{flex:1;font-size:17px}
+.registration-map .map-activity-heading label{font-size:13px}
+.registration-map .map-activity-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;flex:none}
+.registration-map .map-activity-metric{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;background:var(--panel);padding:8px 10px;min-height:90px}
+.registration-map .map-activity-metric strong{font-size:23px;line-height:1.15;color:var(--accent);font-variant-numeric:tabular-nums}
+.registration-map .map-activity-metric[data-available=false] strong{font-size:17px;color:var(--muted)}
+.registration-map .map-activity-metric span{font-size:14px;font-weight:600}
+.registration-map .map-activity-metric small{font-size:13px;color:var(--muted)}
+.registration-map .map-activity-metric[aria-pressed=true],.registration-map .map-activity-plan-buttons [aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.registration-map .map-activity-upcoming,.registration-map .map-activity-checks,.registration-map .map-activity-help{font-size:13px;flex:none}
+.registration-map .map-activity-upcoming summary,.registration-map .map-activity-checks summary,.registration-map .map-activity-help summary{padding:5px 8px}
+.registration-map .map-activity-upcoming p,.registration-map .map-activity-help p{padding:6px 8px}
+.registration-map .map-activity-plan-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:7px}
+.registration-map .map-activity-plan-buttons button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:7px 9px;text-align:left;font-size:13px}
+.registration-map .map-activity-plan-buttons strong{font-size:18px;color:var(--accent)}
+.registration-map .map-activity-plan-buttons small{font-size:13px;color:var(--muted)}
+.registration-map .map-activity-list-heading h3{font-size:15px}
+.registration-map .map-activity-list-heading>.map-muted{font-size:13px}
+.registration-map .map-activity-actions{display:flex;gap:6px;margin-left:auto;font-size:13px}
+.registration-map .map-activity-table-wrap{overflow:auto;overscroll-behavior:contain;min-height:180px;flex:1;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.registration-map .map-activity-table{width:100%;min-width:1040px;table-layout:fixed;border-collapse:collapse;font-size:13px}
+.registration-map .map-activity-table th{position:sticky;top:0;z-index:1;background:var(--surface);text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+.registration-map .map-activity-table th button{border:0;background:none;padding:4px 0;min-height:30px;text-align:left;font-weight:600}
+.registration-map .map-activity-table th:nth-child(1){width:16%}.registration-map .map-activity-table th:nth-child(2){width:12%}.registration-map .map-activity-table th:nth-child(3){width:13%}.registration-map .map-activity-table th:nth-child(4){width:18%}.registration-map .map-activity-table th:nth-child(5){width:12%}.registration-map .map-activity-table th:nth-child(6){width:12%}.registration-map .map-activity-table th:nth-child(7){width:5%}.registration-map .map-activity-table th:nth-child(8){width:12%}
+.registration-map .map-activity-table td{padding:7px 8px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.registration-map .map-activity-table tr[data-selected=true]{background:var(--surface)}
+.registration-map .map-activity-table .map-activity-record{padding:0;border:0;background:none;color:var(--accent);text-align:left;overflow-wrap:anywhere}
+.registration-map .map-activity-table small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.registration-map .map-activity-table small.map-activity-overdue{color:#e9b772}
+.registration-map .map-activity-cell-value{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.registration-map .map-activity-pagination{display:flex;justify-content:flex-end;align-items:center;gap:10px;font-size:13px;flex:none}
+.registration-map .map-activity-record-details{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:10px;flex:none}
+.registration-map .map-activity-record-details dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:9px 0 0;font-size:13px}
+.registration-map .map-activity-record-details dt{color:var(--muted)}
+.registration-map .map-activity-record-details dd{margin:2px 0 0;overflow-wrap:anywhere}
+.registration-map .map-activity-empty{padding:15px 10px;border:1px solid var(--line);background:var(--panel);font-size:14px}
+.registration-map .map-activity-checks ul{margin:8px 0;padding-left:28px;max-height:240px;overflow:auto}
+.registration-map .map-activity-checks li{padding:3px 4px;overflow-wrap:anywhere}
+.registration-map .map-activity-checks small,.registration-map .map-activity-record-details p small{display:block;color:var(--muted);font-size:13px}
+.registration-map .map-activity-record-details details,.registration-map .map-activity-record-details p{margin-top:8px;font-size:13px;overflow-wrap:anywhere}
+.registration-map[data-theme=light] .map-activity-table small.map-activity-overdue{color:#855811}
+.registration-map.map-narrow .map-activity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.registration-map.map-narrow .map-activity-plan-buttons{grid-template-columns:1fr}
+.registration-map.map-narrow .map-activity-record-details dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+.registration-map.map-high-contrast .map-activity-table small.map-activity-overdue{color:var(--fg)}
+@media(pointer:coarse){.registration-map .map-activity button,.registration-map .map-activity select,.registration-map .map-activity summary{min-height:44px}}
+
+.registration-map .map-activity-date-coverage{font-size:13px;flex:none}

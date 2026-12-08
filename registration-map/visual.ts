@@ -96,8 +96,9 @@ export class Visual implements powerbi.extensibility.visual.IVisual {
           const mapped = mapTable(dataView?.table);
           const partial = !!dataView?.metadata?.segment;
           const loading = partial ? `Loading additional data — ${(dataView?.table?.rows?.length || 0).toLocaleString()} rows received. Counts reflect loaded rows only.` : '';
-          const missing = mapped.missing.length ? 'Add fields: ' + mapped.missing.join(', ') + '.' : '';
-          this.showNotice([missing, loading].filter(Boolean).join(' '));
+          // Required registration-field hints belong to the selected map mode.
+          // Activity can use RO/submission rows without a registration mapping.
+          this.showNotice(loading);
           this.root.setAttribute('aria-busy', 'false');
           await this.app.update(mapped.rows, {missing: mapped.missing, mappedFields: mapped.mappedFields, notice: '', highContrast});
           if (this.destroyed || revision !== this.dataRevision) return;
@@ -106,7 +107,7 @@ export class Visual implements powerbi.extensibility.visual.IVisual {
             let accepted = false;
             try { accepted = this.host.fetchMoreData(true); } catch { /* Keep delivered records visible. */ }
             this.root.setAttribute('aria-busy', accepted ? 'true' : 'false');
-            if (!accepted) this.showNotice([missing, 'Power BI limited the delivered rows. Counts reflect loaded rows only; narrow report filters.'].filter(Boolean).join(' '));
+            if (!accepted) this.showNotice('Power BI limited the delivered rows. Counts reflect loaded rows only; narrow report filters.');
           }
         } else {
           // Theme/high-contrast updates never remap or request data, and preserve selections.

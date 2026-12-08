@@ -7,7 +7,7 @@ const deferred = () => {let resolve; const promise = new Promise(r => resolve = 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 (async () => {
-  const {mapTable, safeURL} = await import(pathToFileURL(path.join(__dirname, 'logic.mjs')).href);
+  const {mapTable, safeURL, roles} = await import(pathToFileURL(path.join(__dirname, 'logic.mjs')).href);
   function harness({accept = [true, true], mountGate, updateGate, renderError, exportStatus = 0, exportResult = true, copyError = false} = {}) {
     const events = [], requests = [], renders = [], sizes = [], maps = [], launches = [], exports = [], copies = [], nodes = [], themes = [];
     const element = () => {const node = {style: {}, attributes: {}, children: [], hidden: false, textContent: '', append(...children) {this.children.push(...children);}, appendChild(child) {this.children.push(child);}, setAttribute(key, value) {this.attributes[key] = value;}, remove() {this.removed = true;}}; nodes.push(node); return node;};
@@ -32,6 +32,18 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
     };
     return {visual, update, host, app, events, requests, renders, sizes, maps, themes, launches, exports, copies, module: module.exports, get callbacks() {return callbacks;}, get mounted() {return mounted;}, get destroyed() {return destroyed;}};
   }
+  {
+    const {ROLE_CONTRACT,ACTIVITY_ROLES,activityRows}=require('./activity-browser-checks.cjs');
+    assert.deepEqual([...roles],ROLE_CONTRACT,'Host role mapping preserves the19 original names and appends the10 Activity roles');
+    const h=harness(),rows=activityRows().filter(row=>!row.RegistrationID).slice(0,4);
+    const update=async(selectedRoles,delivered)=>{h.visual.update({type:2,viewport:{width:1280,height:720},dataViews:[{metadata:{},table:{columns:selectedRoles.map(role=>({displayName:role,roles:{[role]:true}})),rows:delivered.map(row=>selectedRoles.map(role=>row[role]??null))}}]});await h.visual.queue;};
+    await update(ROLE_CONTRACT,rows);assert.equal(h.renders.at(-1).rows.length,rows.length,'Records without a registration ID still reach Activity');
+    assert.deepEqual(h.renders.at(-1).rows.map(row=>row.SubID),rows.map(row=>row.SubID));
+    for(const role of ACTIVITY_ROLES)assert.deepEqual(h.renders.at(-1).rows.map(row=>row[role]),rows.map(row=>row[role]??null),role+' crosses the real Visual mapping boundary unchanged');
+    assert.deepEqual(h.renders.at(-1).config.mappedFields,ROLE_CONTRACT);
+    const activityOnly=ROLE_CONTRACT.filter(role=>!['RegistrationID','RegistrationState','RegistrationCountry'].includes(role));
+    await update(activityOnly,rows);assert.equal(h.renders.at(-1).rows.length,rows.length,'Omitting registration mappings does not drop submission/RO rows');assert.deepEqual(h.renders.at(-1).config.mappedFields,activityOnly);
+  }
   for (const phase of ['mount', 'render']) {
     const gate = deferred(), h = harness(phase === 'mount' ? {mountGate: gate} : {updateGate: gate});
     h.update(['R1'], {segment: true}); await tick(); assert.equal(h.requests.length, 0);
@@ -54,7 +66,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
     assert.equal(h.events.filter(e => e[0] === 'start').length, h.events.filter(e => e[0] === 'finish').length);
     await h.update([]); assert.equal(h.renders.at(-1).rows.length, 0);
     h.visual.update({type: 2, viewport: {width: 1000, height: 700}, dataViews: []}); await h.visual.queue;
-    assert.equal(h.renders.at(-1).rows.length, 0); assert.match(h.visual.notice.textContent, /Add fields/);
+    assert.equal(h.renders.at(-1).rows.length, 0); assert.deepEqual(h.renders.at(-1).config.missing, ['Registration ID', 'Registration state', 'Registration country (or Country as fallback)']);
+    assert.equal(h.visual.notice.hidden, true, 'Coverage-specific mapping hints are delegated to the view, preserving Activity-only reports');
     assert.deepEqual(plain(h.visual.getFormattingModel()), {cards: []});
   }
   for (const refusal of [false, new Error('Unavailable')]) {

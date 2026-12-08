@@ -4,7 +4,10 @@ export const FIELD_NAMES = Object.freeze([
   'RegistrationID', 'RegistrationCountry', 'RegistrationState', 'RegistrationStart',
   'RegistrationEnd', 'RegistrationNumber', 'Product', 'ProductID', 'Manufacturer',
   'RegistrationManufacturingSite', 'BusinessUnit', 'Country', 'AppID', 'ROID',
-  'SubID', 'CatalogNumber', 'RegistrationURL', 'RegistrationHolder', 'ProductFamily'
+  'SubID', 'CatalogNumber', 'RegistrationURL', 'RegistrationHolder', 'ProductFamily',
+  'KeySubmission', 'ActualSubmission', 'ActualApproval', 'ROStatus', 'ROType',
+  'SubmissionType', 'RegistrationRenewalRequired', 'RegistrationRenewalTarget',
+  'LatestSubmission', 'LatestApproval'
 ]);
 export const roles = FIELD_NAMES;
 export const names = Object.freeze({
@@ -15,8 +18,14 @@ export const names = Object.freeze({
   RegistrationManufacturingSite: 'Registration manufacturing site', BusinessUnit: 'Business unit',
   Country: 'Country (fallback)', AppID: 'Application ID', ROID: 'Regulatory objective ID',
   SubID: 'Submission ID', CatalogNumber: 'Catalog number', RegistrationURL: 'Registration URL',
-  RegistrationHolder: 'Registration holder', ProductFamily: 'Product family'
+  RegistrationHolder: 'Registration holder', ProductFamily: 'Product family',
+  KeySubmission: 'Key Submission', ActualSubmission: 'Actual submission date',
+  ActualApproval: 'Actual RO approval date', ROStatus: 'RO state', ROType: 'Global RO type',
+  SubmissionType: 'Submission type', RegistrationRenewalRequired: 'Registration renewal required',
+  RegistrationRenewalTarget: 'Registration renewal target date',
+  LatestSubmission: 'LBE planned submission date', LatestApproval: 'LBE planned RO approval date'
 });
+export { deriveActivity } from './activity.mjs';
 export const DEFAULT_STATE = Object.freeze({
   states: Object.freeze(['Approved', 'Conditionally Approved']), products: Object.freeze([]),
   sites: Object.freeze([]), units: Object.freeze([]), countries: Object.freeze([]),
