@@ -1,8 +1,8 @@
-# Registration Coverage Map 1.1.0
+# Registration Coverage Map 1.1.1
 
 A separate Power BI visual for exploring registration coverage by country. Filter products, legal or registration manufacturing sites, business units, registration states, countries and expiry dates. Select a country to inspect registrations, copy their IDs or export the filtered list.
 
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.1.0/registration-coverage-map-1.1.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
+[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.1.1/registration-coverage-map-1.1.1.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
 
 The demo uses fictional data. This is an uncertified preview, with a separate visual identity from the Regulatory Tracker and other repository visuals. Its world geometry is bundled; the map makes no runtime requests to a map provider and requires no API key.
 
@@ -21,7 +21,7 @@ The main title uses **Wallace Sans Light** at weight 300. Body text, map labels,
 
 ## Import and map fields
 
-1. Download **registration-coverage-map-1.1.0.0.pbiviz**.
+1. Download **registration-coverage-map-1.1.1.0.pbiviz**.
 2. In Power BI Desktop, use **Visualizations (…) → Import a visual from a file** and select the package. Add **Registration Coverage Map** to a report page.
 3. Map **Registration ID**, **Registration country** and **Registration state**. Map Product, Site and Business Unit fields to enable the requested filters. Use the source columns; their source names do not need changing.
 4. Add other fields from the table below as available. Date fields must use raw Date/DateTime columns, not automatic Date hierarchies. Use **Don’t summarize** for identifiers.
@@ -53,11 +53,11 @@ Use relationships that deliver real registration/product/site memberships. Do no
 
 - **Coverage** opens by default and colours countries by their distinct matching registration count.
 - **By site** uses a clickable colour legend to focus the map, counts and registration list on one site.
-- **Site overview** shows six maps in a responsive grid, with distinct country and registration counts for each site. Select a country in a panel to inspect that site's registrations. The grid opens with the side list hidden to give the maps more room; selecting a country opens the list.
+- **Site overview** shows six maps in a responsive grid, with distinct country and registration counts for each site. Select a coloured country in a panel to inspect that site's registrations. The overview opens with compact controls, larger site names and counts, and the side list hidden to give the maps more room. **Filters** opens the search and filtering controls; collapsing them keeps the selected filters applied. The reporting scope stays visible. Selecting a country opens its registration list.
 
 The six main sites are **ABO, ADJ, ADK, AJG, ARDG and SCR (Scarborough)**. The SCR panel uses the source value **Abbott Diagnostics Scarborough, Inc.** A separate raw source value of SCR is not silently merged into that site. **Other** keeps non-main source sites available; **Unassigned** includes records with no usable site in their matching memberships. Map either Legal manufacturer or Registration manufacturing site to enable site views.
 
-Each registration is counted once per site. Shared registrations and countries can appear in more than one panel, so site totals must not be added together. The overview's summary counts remain distinct across all matching records. Existing filters still apply, and a site selection must match the same source membership row as the product and business-unit filters. Conflicting country or state evidence stays flagged for review.
+Each registration is counted once per site. Shared registrations and countries can appear in more than one panel, so site totals must not be added together. The overview's **Overall** summary counts remain distinct across all matching records, including Other and Unassigned memberships; they are not the sum of the six panels. Existing filters still apply, and a site selection must match the same source membership row as the product and business-unit filters. Conflicting country or state evidence stays flagged for review.
 
 ## Interactions
 

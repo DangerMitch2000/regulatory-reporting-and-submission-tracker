@@ -3,6 +3,8 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const SCARBOROUGH='Abbott Diagnostics Scarborough, Inc.';
 const SIX=['ABO','ADJ','ADK','AJG','ARDG','SCR'];
+async function showOverviewFilters(root){const toggle=root.locator('[data-overview-filter-toggle]');if(await toggle.count()&&await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')==='false')await toggle.click();}
+async function hideOverviewFilters(root){const toggle=root.locator('[data-overview-filter-toggle]');if(await toggle.count()&&await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')==='true')await toggle.click();}
 
 function siteRows(){
   const base={RegistrationCountry:'Ireland',RegistrationState:'Approved',RegistrationStart:'2020-01-01',RegistrationEnd:'2030-01-01',Product:'Alpha device',ProductFamily:'Diagnostic family',Manufacturer:'ABO',BusinessUnit:'ID',CatalogNumber:'CAT-A'};
@@ -50,8 +52,8 @@ async function siteViewChecks(page,{artifacts,packaged}={}){
   const site=key=>root.locator('button[data-site-key="'+key+'"][aria-pressed]');
   const recordIDs=()=>root.locator('.map-record-table tbody tr').evaluateAll(nodes=>nodes.map(n=>n.dataset.registrationId));
   const screenshot=async name=>{if(artifacts)await page.screenshot({path:path.join(artifacts,(packaged?'package-':'source-')+'sites-'+name+'.png'),fullPage:true});};
-  const setFilter=async(key,value)=>{const details=root.locator('details[data-filter="'+key+'"]');if(!await details.evaluate(n=>n.open))await details.locator('summary').click();const checkbox=details.getByRole('checkbox',{name:value,exact:true}),filterValue=await checkbox.inputValue();await checkbox.check();assert((await snap()).state.filters[key].includes(filterValue),'Checking '+key+'='+value+' updates actual filter state');await details.locator('summary').click();};
-  const reset=async()=>{await root.getByRole('button',{name:'Reset filters',exact:true}).click();await setFilter('units','ID');};
+  const setFilter=async(key,value)=>{await showOverviewFilters(root);const details=root.locator('details[data-filter="'+key+'"]');if(!await details.evaluate(n=>n.open))await details.locator('summary').click();const checkbox=details.getByRole('checkbox',{name:value,exact:true}),filterValue=await checkbox.inputValue();await checkbox.check();assert((await snap()).state.filters[key].includes(filterValue),'Checking '+key+'='+value+' updates actual filter state');await details.locator('summary').click();};
+  const reset=async()=>{await showOverviewFilters(root);await root.getByRole('button',{name:'Reset filters',exact:true}).click();await setFilter('units','ID');};
   const selectCountry=async(country='372')=>{await root.locator('.map-world .map-country[data-country="'+country+'"]').focus();await page.keyboard.press('Enter');};
   const allRegistrations=async()=>{await root.locator('.map-metrics button').nth(1).click();};
   try{
@@ -93,8 +95,11 @@ async function siteViewChecks(page,{artifacts,packaged}={}){
     const cardCounts=await cards.evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.siteKey,[Number(n.dataset.registrationCount),Number(n.dataset.countryCount)]])));
     assert.deepEqual(cardCounts,{ABO:[3,2],ADJ:[1,1],ADK:[3,1],AJG:[1,1],ARDG:[1,1],SCR:[1,1]},'Each card counts distinct registrations and placed countries, including shared membership without changing global totals');
     assert.equal((await snap()).metrics[1],12,'Overview totals are global unique registrations');
+    const emptyCountry=root.locator('.map-site-card[data-site-key="ABO"] .map-site-country[data-site-country="826"]'),beforeEmpty=await snap();
+    assert.equal(await emptyCountry.getAttribute('aria-disabled'),'true','A country with no matching registrations is explicitly unavailable in the site overview');assert.equal(await emptyCountry.evaluate(n=>getComputedStyle(n).pointerEvents),'none','Empty neighbouring shapes cannot take a touch intended for a matching country');
+    await emptyCountry.dispatchEvent('click');await emptyCountry.dispatchEvent('keydown',{key:'Enter',bubbles:true});assert.deepEqual((await snap()).state,beforeEmpty.state,'Disabled mini-map country activation does not change selection or filters');assert.deepEqual((await snap()).metrics,beforeEmpty.metrics);
     await setFilter('products','Beta device');assert.equal((await snap()).metrics[1],1);assert.equal(await cards.count(),6,'Sites with zero matches remain in the overview');assert.equal(await root.locator('.map-site-card[data-site-key="ABO"]').getAttribute('data-registration-count'),'0');assert.equal(await root.locator('.map-site-card[data-site-key="ADK"]').getAttribute('data-registration-count'),'1');
-    await reset();
+    await reset();await hideOverviewFilters(root);
     // The following layout/interaction checks are shared with the package verifier.
     for(const width of [1920,1280,760,390]){
       await page.setViewportSize({width,height:1000});await send([],{type:4,width,height:900});
@@ -145,8 +150,11 @@ async function siteViewTouchChecks(page,{artifacts,packaged}={}){
   const root=page.locator('#site-touch'),mode=value=>root.locator('button[data-map-view="'+value+'"]');
   for(const name of ['coverage','site','overview'])assert((await mode(name).boundingBox()).height>=44,'Touch mode control has44px target: '+name);
   await mode('site').tap();const abo=root.locator('button[data-site-key="ABO"][aria-pressed]');assert((await abo.boundingBox()).height>=44);await abo.tap();
-  await mode('overview').tap();const country=root.locator('.map-site-card[data-site-key="ABO"] [data-site-country="372"]');await country.scrollIntoViewIfNeeded();await country.tap();
-  const state=await page.evaluate(()=>coverageHarness.snapshot('site-touch'));assert.equal(state.state.selectedSite,'ABO');assert.equal(state.state.selectedCountry,'372');assert.equal(state.metrics[1],12);assert.equal(await root.locator('.map-side').isVisible(),true);
+  await mode('overview').tap();const country=root.locator('.map-site-card[data-site-key="ABO"] [data-site-country="372"]');await country.scrollIntoViewIfNeeded();
+  const hit=await country.evaluate(node=>{const r=node.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;window.siteTouchTrace=[];for(const type of ['pointerdown','touchstart','click'])node.closest('.registration-map').addEventListener(type,e=>window.siteTouchTrace.push({type,country:e.target.getAttribute('data-site-country'),x:e.clientX,y:e.clientY}),{once:true,capture:true});return {bounds:{x:r.x,y:r.y,width:r.width,height:r.height},center:{x,y},centerCountry:document.elementFromPoint(x,y)?.getAttribute('data-site-country'),viewport:{width:innerWidth,height:innerHeight,scale:visualViewport?.scale}};});
+  if(artifacts)await page.screenshot({path:path.join(artifacts,(packaged?'package-':'source-')+'sites-touch-before-country.png'),fullPage:true});
+  await country.tap();const trace=await page.evaluate(()=>window.siteTouchTrace);
+  const state=await page.evaluate(()=>coverageHarness.snapshot('site-touch'));assert.equal(state.state.selectedSite,'ABO');assert.equal(state.state.selectedCountry,'372','Ireland touch hit: '+JSON.stringify({hit,trace}));assert.equal(state.metrics[1],12);assert.equal(await root.locator('.map-side').isVisible(),true);
   if(artifacts)await page.screenshot({path:path.join(artifacts,(packaged?'package-':'source-')+'sites-touch.png'),fullPage:true});
   await page.evaluate(async()=>{const r=coverageHarness.instances['site-touch'];r.visual.destroy();await r.visual.queue;r.element.remove();});
   console.log('PASS site-view touch:44px mode/site controls and mini-map country activation.');

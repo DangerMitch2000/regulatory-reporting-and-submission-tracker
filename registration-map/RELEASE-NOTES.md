@@ -1,4 +1,14 @@
-# Registration Coverage Map 1.1.0
+# Registration Coverage Map 1.1.1
+
+- Gives the six-site overview more map space with a compact header and collapsible filters.
+- Enlarges site names and counts for easier reading in presentations.
+- Keeps empty countries inactive in the site overview to improve touch selection of neighbouring countries with coverage.
+- Labels overall totals separately from each site's figures, while keeping Other and Unassigned records accessible.
+- Preserves selected filters, distinct counts, country drill-down and the existing Coverage and By site modes.
+
+Import **registration-coverage-map-1.1.1.0.pbiviz** to replace the existing map. No new field mapping is required. The demo uses fictional data; this remains an uncertified preview.
+
+## Registration Coverage Map 1.1.0
 
 - Adds **By site**, with a clickable six-site colour legend and site-scoped registrations.
 - Adds **Site overview**, with six responsive world maps and distinct country/registration counts.

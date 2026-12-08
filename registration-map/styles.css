@@ -70,3 +70,28 @@
 .registration-map.map-high-contrast .map-site-card{border-top-color:var(--fg)}
 .registration-map.map-high-contrast .map-site-country{stroke:var(--fg)}
 @media(pointer:coarse){.registration-map .map-view-switch button,.registration-map .map-site-strip button{min-height:44px}}
+
+/* Overview prioritises the six maps; filters remain available without taking a row each. */
+.registration-map .map-overview-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.registration-map .map-overview-controls button{font-size:13px;min-height:32px}
+.registration-map .map-overview-controls .map-site-extras button{display:inline-flex;align-items:center;gap:6px}
+.registration-map .map-overview-controls .map-site-extras [aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.registration-map .map-overview-controls>.map-list-toggle{margin-left:auto}
+.registration-map .map-overview-scope{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.registration-map .map-overall-label{display:flex;align-items:center;gap:10px;font-size:13px;white-space:nowrap;min-height:34px}
+.registration-map .map-overview-unplaced{color:var(--muted);font-weight:400}
+.registration-map[data-map-view=overview]{padding:10px;gap:8px}
+.registration-map[data-map-view=overview] .map-subtitle{display:none}
+.registration-map[data-map-view=overview] .map-metrics{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.registration-map[data-map-view=overview] .map-metric{flex:1 1 150px;flex-direction:row;align-items:baseline;gap:6px;padding:4px 8px;min-height:34px}
+.registration-map[data-map-view=overview] .map-metric strong{font-size:20px;line-height:1.2}
+.registration-map[data-map-view=overview] .map-metric span{font-size:13px}
+.registration-map[data-map-view=overview] .map-canvas-panel{padding:6px}
+.registration-map[data-map-view=overview] .map-site-overview{gap:8px;grid-auto-rows:minmax(230px,1fr);padding:2px}
+.registration-map[data-map-view=overview] .map-site-card{min-height:230px;padding:8px 10px}
+.registration-map[data-map-view=overview] .map-site-card h3{font-size:18px;line-height:1.25}
+.registration-map[data-map-view=overview] .map-site-counts{font-size:16px;line-height:1.35;margin-top:3px;color:var(--fg)}
+.registration-map[data-map-view=overview] .map-site-counts strong{font-weight:700;font-variant-numeric:tabular-nums}
+.registration-map[data-map-view=overview] .map-mini-world{min-height:160px}
+.registration-map[data-map-view=overview] .map-footer{font-size:11px}
+@media(pointer:coarse){.registration-map .map-overview-controls button,.registration-map[data-map-view=overview] .map-metric{min-height:44px}}
