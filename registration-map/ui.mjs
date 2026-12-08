@@ -1,5 +1,5 @@
 import geography from './geography.json';
-import {analyze,derive,DEFAULT_STATE,toCsv} from './logic.mjs';
+import {analyze,derive,DEFAULT_STATE,toCsv,siteEvidence,sortRegistrationRecords} from './logic.mjs';
 
 const NS='http://www.w3.org/2000/svg';
 const fmt=n=>Number(n||0).toLocaleString('en-GB');
@@ -10,9 +10,11 @@ function el(tag,content,cls){const n=document.createElement(tag);if(content!=nul
 function button(label,fn,cls=''){const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;}
 function svg(tag,attrs={}){const n=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,String(v));return n;}
 function safeUrl(value){try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
+let mapInstance=0;
 export function mount(root,services={}){
  const state={...DEFAULT_STATE,states:[...DEFAULT_STATE.states],products:[],sites:[],units:['ID'],countries:[],search:'',expiry:'all'};
  let model=null,result=null,selectedCountry=null,selectedRecord=null,scope='countries',page=0,theme='dark',palette=null,searchTimer=null,disposed=false;
+ let listHidden=false,listWide=false,registrationSort={key:'registration',direction:'asc'},recordScrollLeft=0;
  const PAGE=40,countryById=new Map(geography.countries.map(c=>[String(c.id),c])),shapes=new Map(),filterUIs=new Map();
  const app=el('section',null,'registration-map');app.dataset.theme=theme;root.append(app);
  const head=el('header',null,'map-header'),identity=el('div');identity.append(el('h1','Registration coverage'),el('p','Country view · registration states and expiry','map-subtitle'));head.append(identity);
@@ -30,7 +32,7 @@ export function mount(root,services={}){
  const expiryLabel=el('label','Expiry ','map-expiry'),expiry=el('select');expiry.setAttribute('aria-label','Expiry');for(const [value,label]of [['all','All dates'],['next90','Next 90 days'],['expired','Past end date'],['noend','Missing / beyond 2100']]){const option=el('option',label);option.value=value;expiry.append(option);}expiry.onchange=()=>{state.expiry=expiry.value;page=0;selectedRecord=null;renderData();};expiryLabel.append(expiry);filterBar.append(expiryLabel);
  filterBar.append(button('Reset filters',()=>{Object.assign(state,{...DEFAULT_STATE,states:[...DEFAULT_STATE.states],products:[],sites:[],units:[],countries:[],search:'',expiry:'all'});search.value='';expiry.value='all';selectedCountry=null;selectedRecord=null;scope='countries';page=0;for(const ui of filterUIs.values()){ui.d.open=false;ui.find.value='';}renderData();},'map-reset'));
  const active=el('div',null,'map-active'),notice=el('div',null,'map-notice');notice.setAttribute('role','status');app.append(active,notice);
- const main=el('div',null,'map-main'),mapPanel=el('section',null,'map-canvas-panel'),side=el('section',null,'map-side');main.append(mapPanel,side);app.append(main);
+ const main=el('div',null,'map-main'),mapPanel=el('section',null,'map-canvas-panel'),side=el('section',null,'map-side');side.id='registration-map-list-'+(++mapInstance);side.setAttribute('aria-label','Registration coverage details');main.append(mapPanel,side);app.append(main);
  const mapTop=el('div',null,'map-map-toolbar'),mapHint=el('span','Select a country for registrations','map-muted'),zoomControls=el('div');mapTop.append(mapHint,zoomControls);mapPanel.append(mapTop);
  const world=svg('svg',{viewBox:'0 0 1000 520',role:'group','aria-label':'World registration coverage map',preserveAspectRatio:'xMidYMid meet'});world.classList.add('map-world');
  const ocean=svg('rect',{x:0,y:0,width:1000,height:520,fill:'transparent'}),land=svg('g');world.append(ocean,land);mapPanel.append(world);
@@ -40,11 +42,14 @@ export function mount(root,services={}){
  function setZoom(next){next=Math.max(1,Math.min(8,next));const ratio=next/zoom;tx=500-(500-tx)*ratio;ty=260-(260-ty)*ratio;zoom=next;if(zoom===1){tx=ty=0;}transform();}
  zoomControls.append(button('−',()=>setZoom(zoom/1.4),'map-zoom-out'));const zoomLabel=el('span','100%','map-zoom-label');zoomControls.append(zoomLabel,button('+',()=>setZoom(zoom*1.4),'map-zoom-in'),button('World',()=>{zoom=1;tx=ty=0;transform();},'map-world-reset'));
  zoomControls.querySelector('.map-zoom-out').setAttribute('aria-label','Zoom out');zoomControls.querySelector('.map-zoom-in').setAttribute('aria-label','Zoom in');
+ const listToggle=button('Hide list',()=>{listHidden=!listHidden;applyLayout();},'map-list-toggle');listToggle.dataset.mapLayout='toggle-list';listToggle.setAttribute('aria-controls',side.id);zoomControls.append(listToggle);
+ function applyLayout(){main.dataset.listHidden=String(listHidden);main.dataset.listWidth=listWide?'wide':'compact';side.hidden=listHidden;listToggle.textContent=listHidden?'Show list':'Hide list';listToggle.setAttribute('aria-label',listHidden?'Show registration list':'Hide registration list');listToggle.setAttribute('aria-expanded',String(!listHidden));const widen=side.querySelector('[data-map-layout=widen-list]');if(widen){widen.textContent=listWide?'More map':'Widen list';widen.setAttribute('aria-pressed',String(listWide));widen.setAttribute('aria-label',listWide?'Give the map more space':'Widen registration list');}tooltip.hidden=true;}
+ applyLayout();
  world.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,tx,ty,moved:false};suppressClick=false;});
  world.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4){drag.moved=true;world.setPointerCapture?.(e.pointerId);tooltip.hidden=true;const scale=1000/world.getBoundingClientRect().width;tx=Math.max(-1000*zoom,Math.min(1000,drag.tx+dx*scale));ty=Math.max(-520*zoom,Math.min(520,drag.ty+dy*scale));transform();}});
  function endDrag(){if(drag){suppressClick=drag.moved;drag=null;clearTimeout(suppressTimer);suppressTimer=setTimeout(()=>{suppressClick=false;},0);}}world.addEventListener('pointerup',endDrag);world.addEventListener('pointercancel',endDrag);world.addEventListener('lostpointercapture',endDrag);
  world.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZoom(zoom*(e.deltaY<0?1.15:1/1.15));},{passive:false});
- function selectCountry(id){selectedCountry=id;selectedRecord=null;scope='registrations';page=0;renderData();}
+ function selectCountry(id){selectedCountry=id;selectedRecord=null;scope='registrations';page=0;listHidden=false;applyLayout();renderData();}
  function activateCountry(id,e){if(e.type==='keydown'){if(!['Enter',' '].includes(e.key))return;e.preventDefault();}else if(suppressClick&&e.detail!==0){suppressClick=false;return;}selectCountry(id);}
  function describeCountry(c){const a=result?.countries.find(x=>String(x.id)===String(c.id));return c.name+' · '+fmt(a?.count)+' matching registrations';}
  function showTip(c,e){tooltip.textContent=describeCountry(c);tooltip.hidden=false;const box=mapPanel.getBoundingClientRect();tooltip.style.left=Math.max(8,Math.min(box.width-250,(e?.clientX||box.left+20)-box.left+12))+'px';tooltip.style.top=Math.max(42,(e?.clientY||box.top+42)-box.top-52)+'px';}
@@ -66,9 +71,10 @@ export function mount(root,services={}){
  function filteredRecords(){let values=scope==='review'?result.review:result.records;if(selectedCountry&&scope!=='review')values=values.filter(r=>r.countryIds?.map(String).includes(selectedCountry));return values;}
  function field(grid,label,value){const box=el('div',null,'map-detail-field');box.append(el('span',label),el('strong',value||'Not recorded'));grid.append(box);}
  function openRecord(r){selectedRecord=r;renderSide();}
- function renderSide(){
+ function renderSide({sortFocus=null}={}){
+  const previousScrollTop=side.scrollTop,previousTable=side.querySelector('.map-record-table-wrap');if(previousTable)recordScrollLeft=previousTable.scrollLeft;
   side.replaceChildren();if(!result)return;
-  const heading=el('div',null,'map-side-heading');heading.append(el('h2',selectedCountry&&scope!=='review'?countryById.get(selectedCountry)?.name:scope==='review'?'Needs review':scope==='countries'?'Country coverage':'Registrations'));side.append(heading);
+  const heading=el('div',null,'map-side-heading');heading.append(el('h2',selectedCountry&&scope!=='review'?countryById.get(selectedCountry)?.name:scope==='review'?'Needs review':scope==='countries'?'Country coverage':'Registrations'));const widen=button('Widen list',()=>{listWide=!listWide;applyLayout();},'map-widen-list');widen.dataset.mapLayout='widen-list';widen.setAttribute('aria-controls',side.id);heading.append(widen);side.append(heading);applyLayout();
   if(selectedRecord){const r=selectedRecord;heading.append(button('Back',()=>{selectedRecord=null;renderSide();}));side.append(el('h3',r.id||'Registration ID missing','map-record-id'));const actions=el('div',null,'map-record-actions');if(r.id)actions.append(button('Copy ID',()=>copy(r.id)));const link=r.url?safeUrl(r.url):null;if(link)actions.append(button('Open in platform ↗',()=>{if(services.onLaunchUrl)services.onLaunchUrl(link);else window.open(link,'_blank','noopener,noreferrer');}));side.append(actions);
    const grid=el('div',null,'map-detail-grid');field(grid,'State',r.state);field(grid,'Country',list(r.countryNames)||'Not placed on map');field(grid,'Registration number',list(r.registrationNumbers));field(grid,'Start date',r.startInfo?.label||date(r.start));field(grid,'End date',r.endInfo?.label||date(r.end));field(grid,'Holder',list(r.holders));field(grid,'Legal manufacturer',list(r.legalSites));field(grid,'Registration site',list(r.registrationSites));field(grid,'Business units',list(r.units));field(grid,'Product families',list(r.productFamilies));field(grid,'Applications',list(r.appIds));field(grid,'ROs',list(r.roIds));field(grid,'Submissions',list(r.subIds));side.append(grid);
    side.append(el('h3','Products & catalog numbers'));side.append(el('p',list(r.products)||'Not recorded','map-full-value'));side.append(el('p',list(r.catalogNumbers)||'No catalog numbers recorded','map-full-value'));
@@ -82,12 +88,16 @@ export function mount(root,services={}){
    const table=el('table',null,'map-country-table'),thead=el('thead'),tr=el('tr');tr.append(el('th','Country'),el('th','Registrations'));thead.append(tr);table.append(thead);const tbody=el('tbody');
    for(const c of countries){const row=el('tr'),name=el('td');name.append(button(c.name,()=>selectCountry(String(c.id))));row.append(name,el('td',fmt(c.count)));tbody.append(row);}table.append(tbody);side.append(table);if(!countries.length)side.append(el('p','No countries match these filters. Choose All registration states to inspect other records.','map-empty'));return;
   }
-  const values=filteredRecords(),pages=Math.max(1,Math.ceil(values.length/PAGE));page=Math.min(page,pages-1);
+  const values=sortRegistrationRecords(filteredRecords(),registrationSort),pages=Math.max(1,Math.ceil(values.length/PAGE));page=Math.min(page,pages-1);
   side.append(el('p',scope==='review'?'Review includes all states; other filters still apply.':fmt(values.length)+' distinct registrations','map-muted'));
   const actions=el('div',null,'map-list-actions');actions.append(button('Copy IDs',()=>copy([...new Set(values.map(r=>r.id).filter(Boolean))].join('\n'))),button('CSV',()=>exportRows(values)));for(const b of actions.children)b.disabled=!values.length;side.append(actions);
-  const table=el('table',null,'map-record-table'),thead=el('thead'),tr=el('tr');tr.append(el('th','Registration'),el('th','Product families'),el('th','State'),el('th','End date'));thead.append(tr);table.append(thead);const tbody=el('tbody');for(const r of values.slice(page*PAGE,(page+1)*PAGE)){const row=el('tr'),id=el('td'),b=button(r.id||'Missing ID',()=>openRecord(r));b.title=r.id||list(r.appIds);id.append(b);const families=el('td',null,'map-product-families'),familyValue=el('span',list(r.productFamilies)||'Not recorded','map-family-value');familyValue.title=list(r.productFamilies)||'Not recorded';families.append(familyValue);const status=el('td',r.state||'Not recorded');row.append(id,families,status,el('td',r.endKind==='sentinel'?'Beyond 2100':Number.isFinite(r.end)?date(r.end):['invalid','conflict'].includes(r.endKind)?r.endInfo.label:'—'));tbody.append(row);}table.append(tbody);side.append(table);
+  const wrap=el('div',null,'map-record-table-wrap');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Registration list. Scroll horizontally for all columns.');
+  const table=el('table',null,'map-record-table'),thead=el('thead'),tr=el('tr');
+  for(const [key,label]of [['registration','Registration'],['sites','Site'],['productFamilies','Product families'],['state','State'],['end','End date']]){const th=el('th');th.scope='col';th.setAttribute('aria-sort',registrationSort.key===key?(registrationSort.direction==='asc'?'ascending':'descending'):'none');const sort=button(label,()=>{registrationSort={key,direction:registrationSort.key===key&&registrationSort.direction==='asc'?'desc':'asc'};page=0;renderSide({sortFocus:key});},'map-sort');sort.dataset.sortKey=key;sort.setAttribute('aria-label','Sort by '+label);sort.title='Sort '+label+' '+(registrationSort.key===key&&registrationSort.direction==='asc'?'descending':'ascending');if(registrationSort.key===key){const arrow=el('span',registrationSort.direction==='asc'?'↑':'↓','map-sort-icon');arrow.setAttribute('aria-hidden','true');sort.append(arrow);}th.append(sort);tr.append(th);}thead.append(tr);table.append(thead);
+  const tbody=el('tbody');for(const r of values.slice(page*PAGE,(page+1)*PAGE)){const row=el('tr');row.dataset.registrationId=r.id||'';const id=el('td'),b=button(r.id||'Missing ID',()=>openRecord(r));b.title=r.id||list(r.appIds);id.append(b);const families=el('td',null,'map-product-families'),familyValue=el('span',list(r.productFamilies)||'Not recorded','map-family-value');familyValue.title=list(r.productFamilies)||'Not recorded';families.append(familyValue);const sites=el('td',null,'map-site-value'),evidence=siteEvidence(r);sites.title=evidence.label;if(!evidence.legal.length&&!evidence.registration.length)sites.append(el('span','Not recorded','map-muted'));for(const [kind,label,values]of [['legal','Legal',evidence.legal],['registration','Reg.',evidence.registration]])if(values.length){const value=el('div',null,'map-site-'+kind),name=el('span',list(values),'map-site-name');value.append(el('span',label,'map-site-label'),name);sites.append(value);}const status=el('td',r.state||'Not recorded');row.append(id,sites,families,status,el('td',r.endKind==='sentinel'?'Beyond 2100':Number.isFinite(r.end)?date(r.end):['invalid','conflict'].includes(r.endKind)?r.endInfo.label:'—'));tbody.append(row);}table.append(tbody);wrap.append(table);wrap.onscroll=()=>{recordScrollLeft=wrap.scrollLeft;};side.append(wrap);wrap.scrollLeft=recordScrollLeft;
   if(!values.length)side.append(el('p',scope==='review'?'No records need review under these filters.':'No matching registrations in the delivered data.','map-empty'));
   const pagination=el('div',null,'map-pagination'),prev=button('Previous',()=>{page--;renderSide();}),next=button('Next',()=>{page++;renderSide();});prev.disabled=page===0;next.disabled=page>=pages-1;pagination.append(prev,el('span',(page+1)+' / '+pages),next);side.append(pagination);
+  if(sortFocus){side.scrollTop=previousScrollTop;side.querySelector('[data-sort-key="'+sortFocus+'"]')?.focus({preventScroll:true});}
  }
  function renderData(){
   if(!model||disposed)return;result=derive(model,state);tooltip.hidden=true;
@@ -95,7 +105,7 @@ export function mount(root,services={}){
    ['Countries',k.countries,()=>{selectedCountry=null;selectedRecord=null;scope='countries';page=0;renderData();},'Countries with matching registrations'],
    ['Registrations',k.registrations,()=>{selectedCountry=null;selectedRecord=null;scope='registrations';page=0;renderData();},'Distinct registration IDs'],
    ['Expiring · 90 days',k.expiring,()=>{state.expiry='next90';expiry.value='next90';selectedCountry=null;selectedRecord=null;scope='registrations';page=0;renderData();},'End dates in the next 90 days'],
-   ['Needs review',k.review,()=>{selectedCountry=null;selectedRecord=null;scope='review';page=0;renderData();},'All states; includes missing IDs and country issues']]){const b=button('',action,'map-metric');b.title=description;b.append(el('strong',fmt(value)),el('span',label));metrics.append(b);}
+   ['Needs review',k.review,()=>{selectedCountry=null;selectedRecord=null;scope='review';page=0;renderData();},'All states; includes missing IDs and country issues']]){const b=button('',()=>{listHidden=false;applyLayout();action();},'map-metric');b.title=description;b.append(el('strong',fmt(value)),el('span',label));metrics.append(b);}
   active.replaceChildren();const chips=[];for(const [key,label]of filters){const values=state[key],unit=key==='units'&&values.length===1;filterUIs.get(key).summary.textContent=label+(values.length?' · '+(unit?values[0]:values.length):' · All');if(values.length)chips.push([key,label+': '+(key==='states'||unit?values.join(', '):values.length+' selected')]);}
   for(const [key,label]of chips)active.append(button(label+' ×',()=>{state[key]=[];page=0;selectedRecord=null;renderData();},'map-chip'));
   const unplaced=k.unmappedRegistrations||0;active.append(el('span',unplaced?fmt(unplaced)+' matching registrations cannot be placed on the map':'Counts reflect delivered, filtered records.','map-muted'));
@@ -114,6 +124,6 @@ export function mount(root,services={}){
   resize(width,height){app.style.width=Math.max(0,width)+'px';app.style.height=Math.max(0,height)+'px';app.classList.toggle('map-narrow',width<850);app.style.setProperty('--map-font',Math.max(13,Math.min(16,width/95))+'px');},
   setHighContrast(value){palette=value;applyTheme();renderData();},
   destroy(){disposed=true;clearTimeout(searchTimer);clearTimeout(suppressTimer);app.remove();},
-  getState(){return {filters:JSON.parse(JSON.stringify(state)),selectedCountry,scope,selectedId:selectedRecord?.id||null,zoom};}
+  getState(){return {filters:JSON.parse(JSON.stringify(state)),selectedCountry,scope,selectedId:selectedRecord?.id||null,zoom,registrationSort:{...registrationSort},listLayout:{hidden:listHidden,wide:listWide}};}
  };
 }

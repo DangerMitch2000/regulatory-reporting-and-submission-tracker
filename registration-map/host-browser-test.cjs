@@ -136,16 +136,17 @@ async function productFamilyChecks(page, packaged) {
   const familyText = id => familyRow(id).locator('.map-product-families').textContent();
   async function assertFamilyLayout(label) {
     const sizes=await root.evaluate(element=>{
-      const visual=element.querySelector('.registration-map'),side=element.querySelector('.map-side'),table=element.querySelector('.map-record-table');
-      return {rootWidth:visual.clientWidth,rootScroll:visual.scrollWidth,sideWidth:side.clientWidth,sideScroll:side.scrollWidth,tableWidth:table.getBoundingClientRect().width};
+      const visual=element.querySelector('.registration-map'),side=element.querySelector('.map-side'),table=element.querySelector('.map-record-table'),wrap=element.querySelector('.map-record-table-wrap');
+      return {rootWidth:visual.clientWidth,rootScroll:visual.scrollWidth,sideWidth:side.clientWidth,sideScroll:side.scrollWidth,tableWidth:table.getBoundingClientRect().width,wrapWidth:wrap.clientWidth,wrapScroll:wrap.scrollWidth};
     });
     assert(sizes.rootScroll<=sizes.rootWidth+1,label+': visual overflow '+JSON.stringify(sizes));
     assert(sizes.sideScroll<=sizes.sideWidth+1,label+': side overflow '+JSON.stringify(sizes));
-    assert(sizes.tableWidth<=sizes.sideWidth+1,label+': table overflow '+JSON.stringify(sizes));
+    assert(sizes.wrapWidth<=sizes.sideWidth+1,label+': table scroll wrapper stays within list '+JSON.stringify(sizes));
+    assert(sizes.tableWidth<=sizes.wrapScroll+1,label+': every column is reachable within the table wrapper '+JSON.stringify(sizes));
   }
   await send({width:1200,height:760});await chooseIreland();
   assert.equal((await snapshot()).metrics[1],3,'Product family joins do not inflate distinct registration totals');
-  assert.deepEqual(await root.locator('.map-record-table th').allTextContents(),['Registration','Product families','State','End date']);
+  assert.deepEqual(await root.locator('.map-record-table th button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label'))),['Sort by Registration','Sort by Site','Sort by Product families','Sort by State','Sort by End date']);
   assert.equal(await root.locator('.map-record-table tbody tr').count(),2,'Country selection excludes registrations from other countries');
   assert.equal(await familyText('FAMILY-IE'),'Immunoassay diagnostic family · Molecular diagnostics extended product family');
   assert.equal(await familyRow('FAMILY-IE').locator('.map-family-value').getAttribute('title'),'Immunoassay diagnostic family · Molecular diagnostics extended product family','Full family list remains available when visually clamped');
@@ -185,7 +186,7 @@ async function productFamilyChecks(page, packaged) {
   await page.evaluate(async()=>{const r=coverageHarness.instances.families;r.visual.destroy();await r.visual.queue;r.element.remove();});
 }
 
-async function run({packaged} = {}) {
+async function run({packaged, checks} = {}) {
   const {roles} = await import('./logic.mjs');
   fs.mkdirSync(artifacts, {recursive: true});
   let script, css;
@@ -211,6 +212,15 @@ async function run({packaged} = {}) {
     page.on('request', request => {if (!request.url().startsWith('http://127.0.0.1:')) external.push(request.url());});
     await page.clock.setFixedTime(new Date('2026-11-04T12:00:00Z'));
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
+    const listChecks=require('./registration-list-browser-checks.cjs');
+    await listChecks.registrationListChecks(page,{artifacts,packaged:!!packaged});
+    const touch=await browser.newPage({viewport:{width:390,height:960},hasTouch:true,timezoneId:'Europe/Dublin'});
+    touch.on('pageerror',error=>errors.push(error.message));
+    touch.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
+    await touch.clock.setFixedTime(new Date('2026-11-04T12:00:00Z'));
+    await touch.goto('http://127.0.0.1:'+server.address().port+'/');
+    await listChecks.registrationListTouchChecks(touch,{artifacts,packaged:!!packaged});await touch.close();
+    if(checks==='registration-list'){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     await businessUnitStartupChecks(page);
     await productFamilyChecks(page, packaged);
     await page.evaluate(() => coverageHarness.create('first'));

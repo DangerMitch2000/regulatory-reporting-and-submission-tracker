@@ -1,4 +1,14 @@
-# Registration Coverage Map 1.0.3
+# Registration Coverage Map 1.0.4
+
+- Adds a **Site** column to the registration list, using existing mapped site fields.
+- Makes all five registration-list columns sortable in both directions across the complete filtered list.
+- Gives the map more desktop space, with controls to widen or hide the list.
+- Keeps readable table text, source site distinctions and existing country, filter and registration selections.
+- Preserves all 19 field roles, the visual identity and distinct registration counts.
+
+Import **registration-coverage-map-1.0.4.0.pbiviz** to replace the existing map. No new field mapping is required. The demo uses fictional data; this remains an uncertified preview.
+
+## Registration Coverage Map 1.0.3
 
 Adds product families to the registration list shown when a country is selected.
 

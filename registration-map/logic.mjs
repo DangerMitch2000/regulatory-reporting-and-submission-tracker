@@ -148,6 +148,47 @@ function memberships(rows) {
     catalogNumbers: values('CatalogNumber'), catalogAssociations: [...catalogGroups.values()] };
 }
 
+const exactCompare = (a, b) => compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+const orderedValues = values => unique((values || []).map(text).filter(Boolean)).sort(exactCompare);
+
+/** Display only the site memberships that passed the active filters. The full
+ * canonical legalSites/registrationSites on the record remain available in Details. */
+export function siteEvidence(record) {
+  const scopedRows = Array.isArray(record.matchingRows) ? record.matchingRows : null;
+  const legal = orderedValues(scopedRows ? scopedRows.map(row => row.Manufacturer) : record.legalSites);
+  const registration = orderedValues(scopedRows ? scopedRows.map(row => row.RegistrationManufacturingSite) : record.registrationSites);
+  const label = [legal.length ? 'Legal: ' + legal.join(' · ') : '',
+    registration.length ? 'Reg.: ' + registration.join(' · ') : ''].filter(Boolean).join('; ') || 'Not recorded';
+  return { legal, registration, label, sortValue: orderedValues([...legal, ...registration]).join(' | ') };
+}
+
+/** Sort the displayed registration list without changing canonical evidence,
+ * filter results or source order. Unusable values remain last in either direction. */
+export function sortRegistrationRecords(records, { key = 'registration', direction = 'asc' } = {}) {
+  const valueFor = record => {
+    switch (key) {
+      case 'productFamilies': return orderedValues(record.productFamilies).join(' | ');
+      case 'sites': return siteEvidence(record).sortValue;
+      case 'state': return !text(record.state) || norm(record.state) === 'not recorded' ? '' : text(record.state);
+      case 'end': return record.endInfo?.kind === 'dated' && !record.reversed && Number.isFinite(record.end)
+        ? record.end : null;
+      default: return text(record.id);
+    }
+  };
+  const isMissing = value => value == null || value === '';
+  const sign = direction === 'desc' ? -1 : 1;
+  return records.map(record => ({ record, value: valueFor(record) })).sort((a, b) => {
+    const missingA = isMissing(a.value), missingB = isMissing(b.value);
+    if (missingA !== missingB) return missingA ? 1 : -1;
+    if (!missingA) {
+      const difference = typeof a.value === 'number' && typeof b.value === 'number'
+        ? a.value - b.value : compare(a.value, b.value);
+      if (difference) return sign * difference;
+    }
+    return exactCompare(text(a.record.id), text(b.record.id)) || exactCompare(text(a.record.key), text(b.record.key));
+  }).map(item => item.record);
+}
+
 function makeRecord(id, rows, now, missingKey = '') {
   const issues = [], states = sorted(rows.map(row => canonicalState(row.RegistrationState)));
   const state = states.length > 1 ? 'Conflicting values' : states[0] || 'Not recorded';
