@@ -214,6 +214,8 @@ async function run({packaged, checks} = {}) {
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
     const listChecks=require('./registration-list-browser-checks.cjs');
     const siteChecks=require('./site-views-browser-checks.cjs');
+    if(!checks||checks==='site-views'||checks==='filter-reopen')await siteChecks.siteFilterReopenChecks(page);
+    if(checks==='filter-reopen'){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     if(!checks||checks==='registration-list')await listChecks.registrationListChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='site-views')await siteChecks.siteViewChecks(page,{artifacts,packaged:!!packaged});
     const touch=await browser.newPage({viewport:{width:390,height:960},hasTouch:true,timezoneId:'Europe/Dublin'});

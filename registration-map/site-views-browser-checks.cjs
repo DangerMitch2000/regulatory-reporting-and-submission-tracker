@@ -19,6 +19,29 @@ function siteRows(){
     row(14,{Manufacturer:'',RegistrationManufacturingSite:'ABO',RegistrationCountry:'Italy'})];
 }
 
+async function siteFilterReopenChecks(page){
+  const id='site-filter-reopen';await page.evaluate(id=>coverageHarness.create(id),id);
+  try{
+    await page.evaluate(({id,rows})=>coverageHarness.send(id,rows,{width:1280,height:850}),{id,rows:siteRows()});
+    const root=page.locator('#'+id),units=root.locator('details[data-filter="units"]');
+    await units.locator('summary').click();assert.equal(await units.getByRole('checkbox',{name:'ID',exact:true}).isChecked(),true);await units.locator('summary').click();
+    await root.getByRole('button',{name:'Reset filters',exact:true}).click();
+    const immediate=await units.evaluate(node=>{
+      // Opening the native details dispatches toggle asynchronously. Read the
+      // first visible frame before that queued event can replace stale choices.
+      node.querySelector('summary').click();
+      const label=[...node.querySelectorAll('.map-filter-options label')].find(n=>n.textContent.trim()==='ID');
+      return {open:node.open,checked:label.querySelector('input').checked};
+    });
+    assert.deepEqual(immediate,{open:true,checked:false},'Reopening after Reset immediately shows ID unchecked, before the queued native toggle event');
+    await units.getByRole('checkbox',{name:'ID',exact:true}).check();
+    assert.equal(await units.getByRole('checkbox',{name:'ID',exact:true}).evaluate(node=>node===document.activeElement),true,'Updating filter state preserves focus on the checked control');
+    const state=await page.evaluate(id=>coverageHarness.snapshot(id),id);assert.deepEqual(state.state.filters.units,['ID']);assert.equal(state.metrics[1],12,'Selecting the freshly cleared ID checkbox restores the correct unique total');
+    await units.locator('summary').click();
+    console.log('PASS filter reopen: Reset synchronizes checked values before native details toggle; selecting ID restores12 registrations.');
+  }finally{await page.evaluate(async id=>{const r=coverageHarness.instances[id];r.visual.destroy();await r.visual.queue;r.element.remove();},id);}
+}
+
 async function siteViewChecks(page,{artifacts,packaged}={}){
   const id='site-views',rows=siteRows();await page.evaluate(id=>coverageHarness.create(id),id);
   const root=page.locator('#'+id),mode=value=>root.locator('button[data-map-view="'+value+'"]');
@@ -27,7 +50,7 @@ async function siteViewChecks(page,{artifacts,packaged}={}){
   const site=key=>root.locator('button[data-site-key="'+key+'"][aria-pressed]');
   const recordIDs=()=>root.locator('.map-record-table tbody tr').evaluateAll(nodes=>nodes.map(n=>n.dataset.registrationId));
   const screenshot=async name=>{if(artifacts)await page.screenshot({path:path.join(artifacts,(packaged?'package-':'source-')+'sites-'+name+'.png'),fullPage:true});};
-  const setFilter=async(key,value)=>{const details=root.locator('details[data-filter="'+key+'"]');if(!await details.evaluate(n=>n.open))await details.locator('summary').click();await details.getByRole('checkbox',{name:value,exact:true}).check();await details.locator('summary').click();};
+  const setFilter=async(key,value)=>{const details=root.locator('details[data-filter="'+key+'"]');if(!await details.evaluate(n=>n.open))await details.locator('summary').click();const checkbox=details.getByRole('checkbox',{name:value,exact:true}),filterValue=await checkbox.inputValue();await checkbox.check();assert((await snap()).state.filters[key].includes(filterValue),'Checking '+key+'='+value+' updates actual filter state');await details.locator('summary').click();};
   const reset=async()=>{await root.getByRole('button',{name:'Reset filters',exact:true}).click();await setFilter('units','ID');};
   const selectCountry=async(country='372')=>{await root.locator('.map-world .map-country[data-country="'+country+'"]').focus();await page.keyboard.press('Enter');};
   const allRegistrations=async()=>{await root.locator('.map-metrics button').nth(1).click();};
@@ -128,4 +151,4 @@ async function siteViewTouchChecks(page,{artifacts,packaged}={}){
   await page.evaluate(async()=>{const r=coverageHarness.instances['site-touch'];r.visual.destroy();await r.visual.queue;r.element.remove();});
   console.log('PASS site-view touch:44px mode/site controls and mini-map country activation.');
 }
-module.exports={siteRows,siteViewChecks,siteViewTouchChecks};
+module.exports={siteRows,siteFilterReopenChecks,siteViewChecks,siteViewTouchChecks};

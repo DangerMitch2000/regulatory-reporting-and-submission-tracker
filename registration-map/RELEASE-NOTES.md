@@ -4,6 +4,7 @@
 - Adds **Site overview**, with six responsive world maps and distinct country/registration counts.
 - Keeps shared coverage visible in every relevant site panel without adding overlapping totals together.
 - Keeps Other and Unassigned memberships accessible, and distinguishes missing site mappings from zero coverage.
+- Synchronizes filter checkboxes immediately after Reset or clearing a filter, including quick menu reopening.
 - Preserves Coverage as the default, existing filters, sortable registration columns, map/list sizing, all 19 field roles and the existing visual identity.
 
 Import **registration-coverage-map-1.1.0.0.pbiviz** to replace the existing map. No new field mapping is required when either existing site field is already mapped. The demo uses fictional data; this remains an uncertified preview.
