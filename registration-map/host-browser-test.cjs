@@ -224,6 +224,7 @@ async function run({packaged, checks} = {}) {
     if(!checks||checks==='overview-layout')await overviewChecks.overviewLayoutChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='activity')await activityChecks.activityChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='activity-map')await activityMapChecks.activityMapChecks(page,{artifacts,packaged:!!packaged});
+    if(!checks||checks==='country-aliases')await activityMapChecks.countryAliasChecks(page);
     const touch=await browser.newPage({viewport:{width:390,height:960},hasTouch:true,timezoneId:'Europe/Dublin'});
     touch.on('pageerror',error=>errors.push(error.message));
     touch.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});

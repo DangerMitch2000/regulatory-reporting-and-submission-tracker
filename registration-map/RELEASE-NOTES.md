@@ -1,4 +1,13 @@
-# Registration Coverage Map 1.3.0
+# Registration Coverage Map 1.3.1
+
+- Recognises additional exact source country names, including South Korea, Bolivia, Myanmar/Burma, Democratic Republic of the Congo, Philippines, UAE and Dominican Republic.
+- Applies the same country aliases in Coverage and Activity, including the six site maps, filters and record drilldowns. Distinct submission, RO and registration totals are unchanged.
+- Keeps WHO/EU multi-country values and jurisdictions without a separate country shape available as Unplaced; these are not expanded into unsupported country coverage. Ambiguous names such as Korea or Congo still require review.
+- Retains all 29 fields and the existing visual identity. No remapping is required.
+
+Import **registration-coverage-map-1.3.1.0.pbiviz**, replacing the existing map.
+
+## Registration Coverage Map 1.3.0
 
 - Adds a presentation view for **Market access & continuity — 2026**, with six site activity maps and a compact summary of recorded approvals and renewals.
 - Opens Activity on 2026 RO approvals. Explore provides alternative years, submissions, renewals and key milestones alongside filters and record lists.

@@ -1,8 +1,8 @@
-# Registration Coverage Map 1.3.0
+# Registration Coverage Map 1.3.1
 
 A separate Power BI visual for exploring registration coverage by country and annual submission, approval and renewal activity. Select a country to inspect registrations, or open **Activity** to review actual milestones and upcoming key plans.
 
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.3.0/registration-coverage-map-1.3.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
+[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.3.1/registration-coverage-map-1.3.1.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
 
 The demo uses fictional data. This is an uncertified preview, with a separate visual identity from the Regulatory Tracker and other repository visuals. Its world geometry is bundled; the map makes no runtime requests to a map provider and requires no API key.
 
@@ -21,7 +21,7 @@ The main title uses **Wallace Sans Light** at weight 300. Body text, map labels,
 
 ## Import and map fields
 
-1. Download **registration-coverage-map-1.3.0.0.pbiviz**.
+1. Download **registration-coverage-map-1.3.1.0.pbiviz**.
 2. In Power BI Desktop, use **Visualizations (…) → Import a visual from a file** and select the package. Add **Registration Coverage Map** to a report page.
 3. Map **Registration ID**, **Registration country** and **Registration state**. Map Product, Site and Business Unit fields to enable the requested filters. Use the source columns; their source names do not need changing.
 4. Add other fields from the table below as available. Date fields must use raw Date/DateTime columns, not automatic Date hierarchies. Use **Don’t summarize** for identifiers.
@@ -59,7 +59,7 @@ The main title uses **Wallace Sans Light** at weight 300. Body text, map labels,
 
 Use relationships that deliver real registration/product/site memberships. Do not turn on **Show items with no data** to manufacture combinations. This visual receives the rows Power BI supplies; it cannot repair an ambiguous model relationship or recover rows excluded by report filters.
 
-Version 1.3.0 retains all 29 roles and the existing visual identity. If upgrading from a version before 1.2.0, map the ten Activity fields in the table above. No new fields are required for the activity maps themselves. Keep **SubID** and **ROID** mapped: an approval or submission cannot be counted without its own stable ID. A query limited to existing registrations can omit pending submissions; ensure the model delivers those linked records if they should appear in Activity.
+Version 1.3.1 retains all 29 roles and the existing visual identity. If upgrading from a version before 1.2.0, map the ten Activity fields in the table above. No new fields are required for the activity maps themselves. Keep **SubID** and **ROID** mapped: an approval or submission cannot be counted without its own stable ID. A query limited to existing registrations can omit pending submissions; ensure the model delivers those linked records if they should appear in Activity.
 
 ## Activity: approvals, renewals and key milestones
 
@@ -74,6 +74,12 @@ Version 1.3.0 retains all 29 roles and the existing visual identity. If upgradin
 Unmapped inputs show **Not mapped**, rather than a false zero. Missing IDs/dates and invalid, conflicting or future actual evidence remain available for review. Canonical date/type/key evidence is resolved across all delivered rows before interactive filters. Duplicate product, catalog, registration and submission joins cannot inflate RO counts. Multiple child submissions can legitimately count as separate submissions, while their shared RO counts as one approval.
 
 In Activity, **Country** is the application's lead-market country; RegistrationCountry is used only when Country is blank. Coverage continues to use registration country first. Filters must match the same source membership row; neither view infers links across unrelated rows. Approval activity describes recorded regulatory milestones, not proven commercial sales, supply or uninterrupted market access.
+
+## Country names and unplaced records
+
+Coverage and Activity share explicit country-name aliases, including the longer source labels for South Korea, Bolivia and Myanmar/Burma, plus the “(the)” forms for the Philippines, UAE and Dominican Republic. Unmatched source values remain visible in Unplaced records. Matching is exact after case and whitespace normalization; the map does not guess from partial names.
+
+**Unplaced** does not mean the milestone is excluded from totals. WHO and EU multi-country labels do not identify a single country, and Zanzibar has no separate area in the bundled country map. These records remain inspectable without colouring unsupported countries. Blank, unknown or ambiguous country values also remain unplaced. A blank site is a separate issue and does not prevent a recognised country from being placed.
 
 ## Market access and continuity slide
 

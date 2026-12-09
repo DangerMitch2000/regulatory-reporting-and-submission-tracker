@@ -13,6 +13,23 @@ const OUTPUT = path.join(__dirname, 'geography.json');
 const WIDTH = 1000;
 const HEIGHT = 520;
 const SIMPLIFY_TOLERANCE = 0.12;
+// Exact, unambiguous source labels in addition to Natural Earth's country names.
+// Keep complete slash-delimited labels intact: splitting them or matching prefixes
+// would turn ambiguous/multicountry values into invented national coverage.
+const SOURCE_ALIASES = {
+  BOL: ['Bolivia (Plurinational State of)'],
+  COD: [
+    'Congo (the Democratic Republic of the)',
+    'Congo (Democratic Republic of the)',
+    'Congo (the Democratic Republic of the)/Democratic Republic of the Congo',
+    'Congo (the Democratic Republic of the)/Democratic Republic of Congo'
+  ],
+  DOM: ['Dominican Republic (the)'],
+  KOR: ['Korea (the Republic of)', 'Korea (Republic of)', 'Korea (the Republic of)/South Korea'],
+  MMR: ['Myanmar/Burma'],
+  PHL: ['Philippines (the)'],
+  ARE: ['United Arab Emirates (the)']
+};
 const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const round = value => Math.round(value * 10) / 10;
 
@@ -97,8 +114,8 @@ async function main() {
     const iso3 = shared ? '' : valid(p.ISO_A3, /^[A-Z]{3}$/) || valid(p.ISO_A3_EH, /^[A-Z]{3}$/);
     const numeric = shared ? '' : valid(p.ISO_N3, /^\d{3}$/) || valid(p.ISO_N3_EH, /^\d{3}$/);
     const name = p.NAME_EN || p.NAME_LONG || p.ADMIN;
-    const aliases = [...new Set(['NAME', 'NAME_LONG', 'ADMIN', 'FORMAL_EN', 'NAME_CIAWF', 'NAME_ALT']
-      .flatMap(field => typeof p[field] === 'string' ? p[field].split('|') : [])
+    const aliases = [...new Set([...['NAME', 'NAME_LONG', 'ADMIN', 'FORMAL_EN', 'NAME_CIAWF', 'NAME_ALT']
+      .flatMap(field => typeof p[field] === 'string' ? p[field].split('|') : []), ...(SOURCE_ALIASES[iso3] || [])]
       .map(value => value.trim()).filter(value => value && value !== '-99' && normalize(value) !== normalize(name) && !blockedAliases.has(normalize(value))))];
     // Natural Earth label anchors stay on the relevant main island/land mass, unlike
     // geometric centroids for archipelagos or countries crossing the antimeridian.
