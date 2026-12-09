@@ -1,4 +1,4 @@
-import { parseDate, names } from './logic.mjs';
+import { parseDate, names, SITE_DEFINITIONS, siteKeysForRow } from './logic.mjs';
 
 const DAY = 86400000;
 const text = value => value == null ? '' : String(value).trim();
@@ -15,6 +15,7 @@ const dateLabel = value => {
   return String(date.getUTCDate()).padStart(2, '0') + ' ' + MONTHS[date.getUTCMonth()] + ' ' + date.getUTCFullYear();
 };
 const cache = new WeakMap();
+const siteViewCache = new WeakMap();
 const identityFields = { submission: 'SubID', ro: 'ROID', registration: 'RegistrationID' };
 const terminalROStates = new Set(['approved', 'health authority approved', 'conditionally approved', 'withdrawn', 'canceled', 'cancelled', 'rejected', 'archived', 'inactive']);
 
@@ -160,6 +161,8 @@ export function deriveActivity(model, state = {}, { year, now = model.now } = {}
       state: entity.entityType === 'registration' ? entity.state.value || (entity.state.kind === 'conflict' ? 'Conflicting values' : 'Not recorded') : ros.some(ro => ro.state.kind === 'conflict') || states.length > 1 ? 'Conflicting values' : states[0] || 'Not recorded',
       type: entity.entityType === 'submission' ? subtypes.join(' · ') : recordedTypes.join(' · '), roType: recordedTypes.join(' · '),
       submissionTypes: subtypes, isKey, renewal: entity.entityType === 'ro' && entity.type.kind === 'recorded' ? norm(entity.type.value) === 'renewal' : null,
+      roContexts: ros.map(ro => ({ id: ro.id, state: ro.state.value || (ro.state.kind === 'conflict' ? 'Conflicting values' : 'Not recorded'),
+        type: ro.type.value, isKey: ro.keyFlag.value })),
       roIds: values(rows.map(row => row.ROID)), subIds: values(rows.map(row => row.SubID)), registrationIds: values(rows.map(row => row.RegistrationID)),
       products: values(rows.map(row => row.Product || row.ProductID)), sites: values(rows.flatMap(row => [row.Manufacturer, row.RegistrationManufacturingSite])),
       countries: values([...countryValues.values()]), countryIds: [...countryValues.keys()].sort(compare), rows,
@@ -217,6 +220,114 @@ export function deriveActivity(model, state = {}, { year, now = model.now } = {}
     if (metric.available) metric.count = metric.records.length;
   }
   return { year, years: unique([year, ...index.years]).sort((a, b) => b - a), asOf, asOfLabel: dateLabel(asOf),
-    metrics, upcoming, options: index.options, issues,
+    metrics, upcoming, options: index.options, issues, mappedFields: [...mapped],
     scopeNote: 'Activity uses application Country, with Registration country only when Country is blank. Registration-state, expiry and map site-focus filters do not apply. Actuals are capped at the reference date; upcoming plans are independent of the selected year.' };
+}
+
+/** Preserve canonical identity evidence while projecting display memberships to
+ * a particular site/country. Never take the Cartesian product of merged labels. */
+function projectActivityRows(record, rows) {
+  const roIds = values(rows.map(row => row.ROID)), roIdSet = new Set(roIds);
+  const roContexts = (record.roContexts || []).filter(context => roIdSet.has(context.id));
+  const states = values(roContexts.map(context => context.state));
+  const roTypes = values(roContexts.map(context => context.type));
+  const countryValues = new Map(rows.map(row => [row._activityCountry?.id || 'unrecorded', row._activityCountry?.name || 'Not recorded']));
+  return { ...record, rows, roIds, roContexts,
+    subIds: values(rows.map(row => row.SubID)), registrationIds: values(rows.map(row => row.RegistrationID)),
+    products: values(rows.map(row => row.Product || row.ProductID)),
+    sites: values(rows.flatMap(row => [row.Manufacturer, row.RegistrationManufacturingSite])),
+    countries: values([...countryValues.values()]), countryIds: [...countryValues.keys()].sort(compare),
+    countryFallback: rows.some(row => row._activityCountry?.source === 'RegistrationCountry'),
+    state: roContexts.length ? states.length === 1 ? states[0] : 'Conflicting values' : record.state,
+    roType: roContexts.length ? roTypes.join(' · ') : record.roType,
+    isKey: roContexts.some(context => context.isKey === true) ? true
+      : roContexts.length && roContexts.every(context => context.isKey === false) ? false : null };
+}
+
+/** Aggregate one achieved activity metric using its already filtered source
+ * memberships. Shared sites/countries overlap; the overall identity count does not. */
+export function deriveActivitySites(activityResult, { metric = 'approvals' } = {}) {
+  if (!['submissions', 'approvals', 'renewals', 'keySubmissions', 'keyApprovals'].includes(metric))
+    throw new Error('Choose an actual activity metric for the site maps.');
+  let cached = siteViewCache.get(activityResult);
+  if (cached?.has(metric)) return cached.get(metric);
+  if (!cached) { cached = new Map(); siteViewCache.set(activityResult, cached); }
+  const entry = activityResult.metrics?.[metric], mapped = new Set(activityResult.mappedFields || []);
+  const metricAvailable = !!entry?.available;
+  const siteMappingAvailable = mapped.has('Manufacturer') || mapped.has('RegistrationManufacturingSite');
+  const countryMappingAvailable = mapped.has('Country') || mapped.has('RegistrationCountry');
+  const available = metricAvailable && siteMappingAvailable && countryMappingAvailable;
+  const definitions = [...SITE_DEFINITIONS,
+    { key: 'other', label: 'Other', name: 'Other recorded sites', color: '#94a3b8' },
+    { key: 'unassigned', label: 'Unassigned', name: 'No recorded site', color: '#64748b' }];
+  const makeBucket = definition => ({ ...definition, available: metricAvailable && siteMappingAvailable,
+    count: metricAvailable && siteMappingAvailable ? 0 : null,
+    countryCount: available ? 0 : null, unplacedCount: available ? 0 : null,
+    records: [], countries: [], unplacedRecords: [], _countries: new Map() });
+  const sitesByKey = new Map(definitions.map(definition => [definition.key, makeBucket(definition)]));
+  const globalCountries = new Map(), unplacedRecords = [], records = metricAvailable ? entry.records : [];
+  function groupCountries(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+      const country = row._activityCountry || { id: 'unrecorded', name: 'Not recorded', mapped: false };
+      if (!groups.has(country.id)) groups.set(country.id, { country, rows: [] });
+      groups.get(country.id).rows.push(row);
+    }
+    return groups;
+  }
+  function addCountry(target, country, record) {
+    if (!target.has(country.id)) target.set(country.id, { id: country.id, name: country.name, count: 0, records: [], recordIds: [] });
+    const bucket = target.get(country.id); bucket.records.push(record); bucket.recordIds.push(record.id); bucket.count++;
+  }
+  for (const record of records) {
+    const sourceRows = record.rows || [], countryGroups = groupCountries(sourceRows), siteRows = new Map(), unknownRows = [];
+    for (const { country, rows } of countryGroups.values()) {
+      if (countryMappingAvailable) {
+        if (country.mapped) addCountry(globalCountries, country, projectActivityRows(record, rows));
+        else unknownRows.push(...rows);
+      }
+      if (!siteMappingAvailable) continue;
+      // Missing site is resolved per record AND country: a known site in France
+      // cannot fill a blank German membership. Blank duplicates in France do not
+      // create a second Unassigned entry when another French row gives the site.
+      const hasSite = rows.some(row => siteKeysForRow(row).length);
+      for (const row of rows) {
+        const keys = siteKeysForRow(row);
+        if (!keys.length && !hasSite) keys.push('unassigned');
+        for (const key of keys) {
+          if (!siteRows.has(key)) siteRows.set(key, []);
+          siteRows.get(key).push(row);
+        }
+      }
+    }
+    if (unknownRows.length) unplacedRecords.push(projectActivityRows(record, unknownRows));
+    for (const [siteKey, rows] of siteRows) {
+      const site = sitesByKey.get(siteKey); site.records.push(projectActivityRows(record, rows));
+      if (!countryMappingAvailable) continue;
+      const unplaced = [];
+      for (const { country, rows: countryRows } of groupCountries(rows).values()) {
+        if (country.mapped) addCountry(site._countries, country, projectActivityRows(record, countryRows));
+        else unplaced.push(...countryRows);
+      }
+      if (unplaced.length) site.unplacedRecords.push(projectActivityRows(record, unplaced));
+    }
+  }
+  const countryList = buckets => [...buckets.values()].sort((a, b) => compare(a.name, b.name) || compare(a.id, b.id));
+  for (const site of sitesByKey.values()) {
+    site.countries = countryList(site._countries); delete site._countries;
+    if (site.available) site.count = site.records.length;
+    if (available) { site.countryCount = site.countries.length; site.unplacedCount = site.unplacedRecords.length; }
+    site.unplaced = { count: site.unplacedCount, records: site.unplacedRecords };
+  }
+  const countries = countryList(globalCountries);
+  const unplacedCount = metricAvailable && countryMappingAvailable ? unplacedRecords.length : null;
+  const missing = [!metricAvailable ? entry?.unavailableReason || 'Map the required activity fields.' : '',
+    !siteMappingAvailable ? 'Map Legal manufacturer or Registration manufacturing site for site maps.' : '',
+    !countryMappingAvailable ? 'Map Country or Registration country to place activity on the map.' : ''].filter(Boolean);
+  const result = { year: activityResult.year, metric, available, metricAvailable, siteMappingAvailable, countryMappingAvailable,
+    unavailableReason: missing.join(' '), count: metricAvailable ? entry.count : null, records,
+    countryCount: metricAvailable && countryMappingAvailable ? countries.length : null, countries,
+    unplacedCount, unplacedRecords, unplaced: { count: unplacedCount, records: unplacedRecords },
+    sites: SITE_DEFINITIONS.map(site => sitesByKey.get(site.key)), other: sitesByKey.get('other'), unassigned: sitesByKey.get('unassigned') };
+  cached.set(metric, result); return result;
 }

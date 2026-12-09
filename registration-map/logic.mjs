@@ -25,7 +25,7 @@ export const names = Object.freeze({
   RegistrationRenewalTarget: 'Registration renewal target date',
   LatestSubmission: 'LBE planned submission date', LatestApproval: 'LBE planned RO approval date'
 });
-export { deriveActivity } from './activity.mjs';
+export { deriveActivity, deriveActivitySites } from './activity.mjs';
 export const DEFAULT_STATE = Object.freeze({
   states: Object.freeze(['Approved', 'Conditionally Approved']), products: Object.freeze([]),
   sites: Object.freeze([]), units: Object.freeze([]), countries: Object.freeze([]),

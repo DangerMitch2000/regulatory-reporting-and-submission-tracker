@@ -216,12 +216,14 @@ async function run({packaged, checks} = {}) {
     const siteChecks=require('./site-views-browser-checks.cjs');
     const overviewChecks=require('./overview-layout-browser-checks.cjs');
     const activityChecks=require('./activity-browser-checks.cjs');
+    const activityMapChecks=require('./activity-map-browser-checks.cjs');
     if(!checks||checks==='site-views'||checks==='overview-layout'||checks==='filter-reopen')await siteChecks.siteFilterReopenChecks(page);
     if(checks==='filter-reopen'){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     if(!checks||checks==='registration-list')await listChecks.registrationListChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='site-views')await siteChecks.siteViewChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='overview-layout')await overviewChecks.overviewLayoutChecks(page,{artifacts,packaged:!!packaged});
     if(!checks||checks==='activity')await activityChecks.activityChecks(page,{artifacts,packaged:!!packaged});
+    if(!checks||checks==='activity-map')await activityMapChecks.activityMapChecks(page,{artifacts,packaged:!!packaged});
     const touch=await browser.newPage({viewport:{width:390,height:960},hasTouch:true,timezoneId:'Europe/Dublin'});
     touch.on('pageerror',error=>errors.push(error.message));
     touch.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
@@ -230,7 +232,8 @@ async function run({packaged, checks} = {}) {
     if(!checks||checks==='registration-list')await listChecks.registrationListTouchChecks(touch,{artifacts,packaged:!!packaged});
     if(!checks||checks==='site-views'||checks==='site-touch')await siteChecks.siteViewTouchChecks(touch,{artifacts,packaged:!!packaged});
     if(!checks||checks==='overview-layout')await overviewChecks.overviewLayoutTouchChecks(touch);
-    if(!checks||checks==='activity')await activityChecks.activityTouchChecks(touch);await touch.close();
+    if(!checks||checks==='activity')await activityChecks.activityTouchChecks(touch);
+    if(!checks||checks==='activity-map')await activityMapChecks.activityMapTouchChecks(touch);await touch.close();
     if(checks){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     await businessUnitStartupChecks(page);
     await productFamilyChecks(page, packaged);

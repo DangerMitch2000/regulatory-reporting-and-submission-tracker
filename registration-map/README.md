@@ -1,8 +1,8 @@
-# Registration Coverage Map 1.2.0
+# Registration Coverage Map 1.3.0
 
 A separate Power BI visual for exploring registration coverage by country and annual submission, approval and renewal activity. Select a country to inspect registrations, or open **Activity** to review actual milestones and upcoming key plans.
 
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.2.0/registration-coverage-map-1.2.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
+[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/registration-map-v1.3.0/registration-coverage-map-1.3.0.0.pbiviz) · [Interactive demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/registration-map/preview.html) · [Release notes](RELEASE-NOTES.md)
 
 The demo uses fictional data. This is an uncertified preview, with a separate visual identity from the Regulatory Tracker and other repository visuals. Its world geometry is bundled; the map makes no runtime requests to a map provider and requires no API key.
 
@@ -21,7 +21,7 @@ The main title uses **Wallace Sans Light** at weight 300. Body text, map labels,
 
 ## Import and map fields
 
-1. Download **registration-coverage-map-1.2.0.0.pbiviz**.
+1. Download **registration-coverage-map-1.3.0.0.pbiviz**.
 2. In Power BI Desktop, use **Visualizations (…) → Import a visual from a file** and select the package. Add **Registration Coverage Map** to a report page.
 3. Map **Registration ID**, **Registration country** and **Registration state**. Map Product, Site and Business Unit fields to enable the requested filters. Use the source columns; their source names do not need changing.
 4. Add other fields from the table below as available. Date fields must use raw Date/DateTime columns, not automatic Date hierarchies. Use **Don’t summarize** for identifiers.
@@ -59,11 +59,11 @@ The main title uses **Wallace Sans Light** at weight 300. Body text, map labels,
 
 Use relationships that deliver real registration/product/site memberships. Do not turn on **Show items with no data** to manufacture combinations. This visual receives the rows Power BI supplies; it cannot repair an ambiguous model relationship or recover rows excluded by report filters.
 
-Version 1.2.0 preserves the original 19 roles and the existing visual identity, and appends ten optional fields. Replace the existing visual, then map these additional fields to enable Activity metrics. Existing coverage works without them. Keep **SubID** and **ROID** mapped: an approval or submission cannot be counted without its own stable ID. A query limited to existing registrations can omit pending submissions; ensure the model delivers those linked records if they should appear in Activity.
+Version 1.3.0 retains all 29 roles and the existing visual identity. If upgrading from a version before 1.2.0, map the ten Activity fields in the table above. No new fields are required for the activity maps themselves. Keep **SubID** and **ROID** mapped: an approval or submission cannot be counted without its own stable ID. A query limited to existing registrations can omit pending submissions; ensure the model delivers those linked records if they should appear in Activity.
 
 ## Activity: approvals, renewals and key milestones
 
-**Activity** opens a separate full-width view. Select a reporting year (the current year by default), then choose a summary to inspect its distinct record IDs and actual dates. Site, product, business-unit, country and search filters apply to activity source memberships. RO type and Submission type add multi-select filters. Registration state and expiry filters are hidden and do not constrain historical activity. Power BI report filters and delivery limits still apply.
+**Activity** opens the **Market access & continuity — 2026** presentation view, showing recorded RO approval activity across the six main sites. Choose **Explore** to change the year or metric, filter the data, or switch between **Map** and **Records**. The initial year is explicitly 2026; it does not automatically roll forward in January. Site, product, business-unit, country and search filters apply to activity source memberships. RO type and Submission type add multi-select filters. Registration state and expiry filters are hidden and do not constrain historical activity. Power BI report filters and delivery limits still apply.
 
 - **Submissions:** distinct SubID records with a usable ActualSubmission date in the selected year, up to today.
 - **RO approvals:** distinct ROID records with a usable ActualApproval date in the selected year, up to today.
@@ -74,6 +74,19 @@ Version 1.2.0 preserves the original 19 roles and the existing visual identity, 
 Unmapped inputs show **Not mapped**, rather than a false zero. Missing IDs/dates and invalid, conflicting or future actual evidence remain available for review. Canonical date/type/key evidence is resolved across all delivered rows before interactive filters. Duplicate product, catalog, registration and submission joins cannot inflate RO counts. Multiple child submissions can legitimately count as separate submissions, while their shared RO counts as one approval.
 
 In Activity, **Country** is the application's lead-market country; RegistrationCountry is used only when Country is blank. Coverage continues to use registration country first. Filters must match the same source membership row; neither view infers links across unrelated rows. Approval activity describes recorded regulatory milestones, not proven commercial sales, supply or uninterrupted market access.
+
+## Market access and continuity slide
+
+The presentation view gives the six maps most of the available space. It leads with recorded RO approvals, renewals approved (a subset of approvals), and distinct countries with mapped approval activity. Site colours match the existing site overview. These are annual **activity** maps, not a map of the total registration portfolio or newly opened markets. Existing Coverage modes remain available through Explore.
+
+- Size the visual to the full slide space; the six maps are designed to fit at 1280 × 720 and 1920 × 1080. Narrow views stack the maps so labels remain readable.
+- Select a site or coloured country to inspect its counted IDs, actual dates and associated products. **Back to maps** returns to the presentation. Copy and CSV use the selected site/country records, not the unfiltered portfolio.
+- RO approvals, submissions, renewals and key milestones use their own actual-date evidence and the selected year. Planned/LBE dates remain in Records and do not colour achieved-activity maps.
+- A record can be associated with multiple sites and countries. It counts once in each relevant panel/country, while the overall headline counts it once. Do not add site totals or add renewals/key subsets to overall approvals.
+- Only a delivered site/country pairing can colour a country. A record linked to ABO in France and ADK in Germany cannot create ABO activity in Germany. Blank site evidence for Germany is not filled using that record's French site.
+- Other sites, Unassigned site associations and activity that cannot be placed on a country remain accessible. A missing site or country field mapping is labelled **Not mapped**, rather than displayed as zero activity.
+
+For the executive slide, describe the figures as **recorded approvals and renewals supporting market access and continuity**. A count of renewals approved is evidence of regulatory work completed; it does not by itself establish uninterrupted supply or sales. The clean view is suitable for the live Power BI add-in or a screen capture; it does not change the visual's native export eligibility.
 
 ## Map views
 
@@ -109,6 +122,6 @@ Windowed Power BI data delivery is supported. Loading or host limits show an exp
 
 ## Development
 
-From the repository root, first run `cd registration-map`. Run `node build.cjs`, install dependencies in `powerbi/`, and run `node prepare-preview.cjs`. Verification commands: `node --test logic-test.mjs`, `node activity-test.mjs`, `node registration-list-test.mjs`, `node site-view-test.mjs`, `node geography-test.cjs`, `node host-test.cjs`, `node browser-test.cjs` and `node host-browser-test.cjs`. The release workflow also typechecks, builds and inspects the packaged visual; publishing requires a manual run with **publish** enabled or the explicit versioned publication marker on a main-branch commit. Synthetic tests do not substitute for testing the report’s actual source model and tenant configuration.
+From the repository root, first run `cd registration-map`. Run `node build.cjs`, install dependencies in `powerbi/`, and run `node prepare-preview.cjs`. Verification commands: `node --test logic-test.mjs`, `node activity-test.mjs`, `node activity-map-test.mjs`, `node registration-list-test.mjs`, `node site-view-test.mjs`, `node geography-test.cjs`, `node host-test.cjs`, `node browser-test.cjs` and `node host-browser-test.cjs`. The release workflow also typechecks, builds and inspects the packaged visual; publishing requires a manual run with **publish** enabled or the explicit versioned publication marker on a main-branch commit. Synthetic tests do not substitute for testing the report’s actual source model and tenant configuration.
 
 See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for pinned Natural Earth geometry and public-domain provenance. Boundaries follow that dataset’s published cartographic view; country colouring reflects supplied records.

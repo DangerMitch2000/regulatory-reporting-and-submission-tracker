@@ -1,4 +1,14 @@
-# Registration Coverage Map 1.2.0
+# Registration Coverage Map 1.3.0
+
+- Adds a presentation view for **Market access & continuity — 2026**, with six site activity maps and a compact summary of recorded approvals and renewals.
+- Opens Activity on 2026 RO approvals. Explore provides alternative years, submissions, renewals and key milestones alongside filters and record lists.
+- Selecting a country or site opens the actual records behind its count. Site/country memberships stay paired; linked rows cannot invent activity in another market.
+- Keeps Other, Unassigned and unplaced-country activity accessible. Shared activities can appear in more than one site or country; overall totals remain distinct.
+- Retains all 29 fields and the existing visual identity. No additional mapping is required beyond the Activity fields introduced in 1.2.0.
+
+Import **registration-coverage-map-1.3.0.0.pbiviz**, replacing the existing map, and select **Activity** for the slide view. The demo uses fictional data; this remains an uncertified preview.
+
+## Registration Coverage Map 1.2.0
 
 - Adds an **Activity** view for annual distinct submissions, RO approvals, renewals approved and key milestones.
 - Uses explicit **Global Regulatory Objective Type = Renewal** and the RO's actual approval date for completed renewals.
