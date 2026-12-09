@@ -1,4 +1,14 @@
-# Registration Coverage Map 1.3.1
+# Registration Coverage Map 1.4.0
+
+- Adds clickable EU and WHO activity counts inside each site map and overall. Sites with EU activity also outline the 27 EU member-country shapes; this grouped-activity guide leaves national fills and counts unchanged.
+- Group drilldowns preserve the selected actual milestone, year, filters and exact site/group membership. Shared national, EU and WHO records count only once in the overall total.
+- Recognised EU/WHO activity moves out of Unplaced while remaining separate from geographic country counts. Other sites and Unassigned memberships remain accessible.
+- Recognises additional exact source country labels for Russia, Northern Mariana Islands and the historical Macedonia label. Country shapes and identities are unchanged.
+- Retains all 29 fields and the existing visual identity; no remapping is required.
+
+Import **registration-coverage-map-1.4.0.0.pbiviz**, replacing the existing map, and select **Activity**.
+
+## Registration Coverage Map 1.3.1
 
 - Recognises additional exact source country names, including South Korea, Bolivia, Myanmar/Burma, Democratic Republic of the Congo, Philippines, UAE and Dominican Republic.
 - Applies the same country aliases in Coverage and Activity, including the six site maps, filters and record drilldowns. Distinct submission, RO and registration totals are unchanged.

@@ -13,5 +13,10 @@ export function demoRows(asOf=new Date()){
  rows.push({...rows[3],RegistrationID:'REG-DEMO-FALLBACK',RegistrationCountry:'',Country:'Malta'});
  rows.push({...rows[0],RegistrationID:'REG-DEMO-OTHER-SITE',Manufacturer:'Example partner site',RegistrationManufacturingSite:''});
  rows.push({...rows[0],RegistrationID:'REG-DEMO-UNASSIGNED',RegistrationCountry:'France',Country:'France',Manufacturer:'',RegistrationManufacturingSite:''});
+ // Fictional regional/global milestones demonstrate group badges without inferring national approvals.
+ for(let site=0;site<sites.length;site++)for(const [group,country]of [['EU','European Union (EU - Multicountry)'],['WHO','WHO (Multi-country)']]){
+  const id='GROUP-'+group+'-'+site;
+  rows.push({...rows[0],RegistrationID:'REG-DEMO-'+id,RegistrationNumber:'DEMO-'+id,RegistrationCountry:country,Country:country,Manufacturer:sites[site],RegistrationManufacturingSite:'',BusinessUnit:'ID',AppID:'APP-DEMO-'+id,ROID:'RO-DEMO-'+id,SubID:'SUB-DEMO-'+id,Product:'Example '+group+' activity',ProductFamily:'Demonstration assays',ProductID:'PROD-DEMO-'+id,CatalogNumber:'CAT-DEMO-'+id,RegistrationURL:'https://example.com/registration/'+id,ROStatus:'Approved',ROType:site%2?'Renewal':'Initial Application',SubmissionType:site%2?'Renewal':'New Application',KeySubmission:site%2?'Non-Key Submission':'Key Submission',ActualSubmission:day(-60-site),ActualApproval:day(-20-site),RegistrationRenewalRequired:'No',RegistrationRenewalTarget:''});
+ }
  return rows;
 }

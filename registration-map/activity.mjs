@@ -18,6 +18,13 @@ const cache = new WeakMap();
 const siteViewCache = new WeakMap();
 const identityFields = { submission: 'SubID', ro: 'ROID', registration: 'RegistrationID' };
 const terminalROStates = new Set(['approved', 'health authority approved', 'conditionally approved', 'withdrawn', 'canceled', 'cancelled', 'rejected', 'archived', 'inactive']);
+// These are explicit non-geographic source memberships, never country aliases or
+// evidence of national authorization. Preserve raw filter identities and labels.
+const ACTIVITY_GROUPS = Object.freeze([
+  { key: 'who', label: 'WHO', aliases: ['WHO', 'WHO (Multi-country)'] },
+  { key: 'eu', label: 'European Union', aliases: ['EU', 'European Union', 'European Union (EU - Multicountry)', 'EU Multicountry'] }
+]);
+const activityGroupsByLabel = new Map(ACTIVITY_GROUPS.flatMap(group => group.aliases.map(alias => [norm(alias), group.key])));
 
 function resolveDate(rows, field, mapped, asOf, actual = false, parsedDates = new Map()) {
   if (!mapped.has(field)) return { kind: 'unmapped', value: null, rawValues: [] };
@@ -67,9 +74,10 @@ function activityCountryResolver(countries, mapped) {
     const primary = mapped.has('Country') ? text(row.Country) : '';
     const fallback = mapped.has('RegistrationCountry') ? text(row.RegistrationCountry) : '';
     const raw = primary || fallback, matches = index.get(countryKey(raw));
-    const known = matches?.size === 1 ? [...matches][0] : null;
+    const groupKey = activityGroupsByLabel.get(norm(raw)) || null;
+    const known = !groupKey && matches?.size === 1 ? [...matches][0] : null;
     return { id: known || (raw ? 'raw:' + norm(raw) : 'unrecorded'), name: known ? byId.get(known).name : raw || 'Not recorded',
-      raw, source: primary ? 'Country' : fallback ? 'RegistrationCountry' : '', mapped: !!known };
+      raw, source: primary ? 'Country' : fallback ? 'RegistrationCountry' : '', mapped: !!known, groupKey };
   };
 }
 
@@ -256,22 +264,29 @@ export function deriveActivitySites(activityResult, { metric = 'approvals' } = {
   const metricAvailable = !!entry?.available;
   const siteMappingAvailable = mapped.has('Manufacturer') || mapped.has('RegistrationManufacturingSite');
   const countryMappingAvailable = mapped.has('Country') || mapped.has('RegistrationCountry');
+  const groupMappingAvailable = countryMappingAvailable;
   const available = metricAvailable && siteMappingAvailable && countryMappingAvailable;
   const definitions = [...SITE_DEFINITIONS,
     { key: 'other', label: 'Other', name: 'Other recorded sites', color: '#94a3b8' },
     { key: 'unassigned', label: 'Unassigned', name: 'No recorded site', color: '#64748b' }];
+  const makeGroups = enabled => new Map(ACTIVITY_GROUPS.map(({ key, label }) => [key,
+    { key, label, available: enabled, count: enabled ? 0 : null, records: [], recordIds: [] }]));
   const makeBucket = definition => ({ ...definition, available: metricAvailable && siteMappingAvailable,
     count: metricAvailable && siteMappingAvailable ? 0 : null,
     countryCount: available ? 0 : null, unplacedCount: available ? 0 : null,
-    records: [], countries: [], unplacedRecords: [], _countries: new Map() });
+    groupMappingAvailable: siteMappingAvailable && groupMappingAvailable, groupCount: available ? 0 : null,
+    records: [], countries: [], unplacedRecords: [], _countries: new Map(), _groups: makeGroups(available) });
   const sitesByKey = new Map(definitions.map(definition => [definition.key, makeBucket(definition)]));
   const globalCountries = new Map(), unplacedRecords = [], records = metricAvailable ? entry.records : [];
+  const globalGroups = makeGroups(metricAvailable && groupMappingAvailable);
+  let groupCount = metricAvailable && groupMappingAvailable ? 0 : null;
   function groupCountries(rows) {
     const groups = new Map();
     for (const row of rows) {
       const country = row._activityCountry || { id: 'unrecorded', name: 'Not recorded', mapped: false };
-      if (!groups.has(country.id)) groups.set(country.id, { country, rows: [] });
-      groups.get(country.id).rows.push(row);
+      const membershipKey = country.groupKey ? 'group:' + country.groupKey : country.id;
+      if (!groups.has(membershipKey)) groups.set(membershipKey, { country, rows: [] });
+      groups.get(membershipKey).rows.push(row);
     }
     return groups;
   }
@@ -279,15 +294,20 @@ export function deriveActivitySites(activityResult, { metric = 'approvals' } = {
     if (!target.has(country.id)) target.set(country.id, { id: country.id, name: country.name, count: 0, records: [], recordIds: [] });
     const bucket = target.get(country.id); bucket.records.push(record); bucket.recordIds.push(record.id); bucket.count++;
   }
+  function addGroup(target, key, record) {
+    const bucket = target.get(key); bucket.records.push(record); bucket.recordIds.push(record.id); bucket.count++;
+  }
   for (const record of records) {
     const sourceRows = record.rows || [], countryGroups = groupCountries(sourceRows), siteRows = new Map(), unknownRows = [];
+    let hasGroup = false;
     for (const { country, rows } of countryGroups.values()) {
       if (countryMappingAvailable) {
-        if (country.mapped) addCountry(globalCountries, country, projectActivityRows(record, rows));
+        if (country.groupKey) { addGroup(globalGroups, country.groupKey, projectActivityRows(record, rows)); hasGroup = true; }
+        else if (country.mapped) addCountry(globalCountries, country, projectActivityRows(record, rows));
         else unknownRows.push(...rows);
       }
       if (!siteMappingAvailable) continue;
-      // Missing site is resolved per record AND country: a known site in France
+      // Missing site is resolved per record AND country/group: a known site in France
       // cannot fill a blank German membership. Blank duplicates in France do not
       // create a second Unassigned entry when another French row gives the site.
       const hasSite = rows.some(row => siteKeysForRow(row).length);
@@ -300,21 +320,26 @@ export function deriveActivitySites(activityResult, { metric = 'approvals' } = {
         }
       }
     }
+    if (hasGroup) groupCount++;
     if (unknownRows.length) unplacedRecords.push(projectActivityRows(record, unknownRows));
     for (const [siteKey, rows] of siteRows) {
       const site = sitesByKey.get(siteKey); site.records.push(projectActivityRows(record, rows));
       if (!countryMappingAvailable) continue;
       const unplaced = [];
+      let siteHasGroup = false;
       for (const { country, rows: countryRows } of groupCountries(rows).values()) {
-        if (country.mapped) addCountry(site._countries, country, projectActivityRows(record, countryRows));
+        if (country.groupKey) { addGroup(site._groups, country.groupKey, projectActivityRows(record, countryRows)); siteHasGroup = true; }
+        else if (country.mapped) addCountry(site._countries, country, projectActivityRows(record, countryRows));
         else unplaced.push(...countryRows);
       }
+      if (siteHasGroup) site.groupCount++;
       if (unplaced.length) site.unplacedRecords.push(projectActivityRows(record, unplaced));
     }
   }
   const countryList = buckets => [...buckets.values()].sort((a, b) => compare(a.name, b.name) || compare(a.id, b.id));
   for (const site of sitesByKey.values()) {
     site.countries = countryList(site._countries); delete site._countries;
+    site.groups = [...site._groups.values()]; delete site._groups;
     if (site.available) site.count = site.records.length;
     if (available) { site.countryCount = site.countries.length; site.unplacedCount = site.unplacedRecords.length; }
     site.unplaced = { count: site.unplacedCount, records: site.unplacedRecords };
@@ -324,9 +349,10 @@ export function deriveActivitySites(activityResult, { metric = 'approvals' } = {
   const missing = [!metricAvailable ? entry?.unavailableReason || 'Map the required activity fields.' : '',
     !siteMappingAvailable ? 'Map Legal manufacturer or Registration manufacturing site for site maps.' : '',
     !countryMappingAvailable ? 'Map Country or Registration country to place activity on the map.' : ''].filter(Boolean);
-  const result = { year: activityResult.year, metric, available, metricAvailable, siteMappingAvailable, countryMappingAvailable,
+  const result = { year: activityResult.year, metric, available, metricAvailable, siteMappingAvailable, countryMappingAvailable, groupMappingAvailable,
     unavailableReason: missing.join(' '), count: metricAvailable ? entry.count : null, records,
     countryCount: metricAvailable && countryMappingAvailable ? countries.length : null, countries,
+    groupCount, groups: [...globalGroups.values()],
     unplacedCount, unplacedRecords, unplaced: { count: unplacedCount, records: unplacedRecords },
     sites: SITE_DEFINITIONS.map(site => sitesByKey.get(site.key)), other: sitesByKey.get('other'), unassigned: sitesByKey.get('unassigned') };
   cached.set(metric, result); return result;

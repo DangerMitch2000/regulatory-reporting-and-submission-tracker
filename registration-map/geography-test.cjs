@@ -107,26 +107,46 @@ console.log(`Geography checks passed: ${countries.length} features, ${pathPoints
 
 (async()=>{
   const {FIELD_NAMES,analyze,derive,deriveSiteViews,deriveActivity,deriveActivitySites}=await import('./logic.mjs');
-  const {countryAliasCases,countryAliasUnplaced,countryAliasRows}=require('./activity-map-browser-checks.cjs');
+  const {countryAliasCases,countryAliasUnplaced,countryAliasActivityUnplaced,countryAliasRows}=require('./activity-map-browser-checks.cjs');
   for(const [raw,id]of countryAliasCases)assert.equal(nameOwners.get(normalize(raw)),id,'Exact source label must resolve: '+raw);
   for(const raw of countryAliasUnplaced.filter(Boolean))assert(!nameOwners.has(normalize(raw)),'Never guess a country for '+raw);
-  const rows=countryAliasRows(),total=countryAliasCases.length+countryAliasUnplaced.length;
+  const rows=countryAliasRows(),total=countryAliasCases.length+countryAliasUnplaced.length,countryCount=new Set(countryAliasCases.map(([,id])=>id)).size;
   const model=source=>analyze(source,{countries,now:'2026-11-04',mappedFields:FIELD_NAMES});
   const analyzed=model(rows),coverage=derive(analyzed,{units:['ID']});
-  assert.equal(coverage.kpis.registrations,total,'Canonical-name joined duplicates do not inflate registrations');assert.equal(coverage.kpis.countries,7);assert.equal(coverage.kpis.unmappedRegistrations,countryAliasUnplaced.length);
+  assert.equal(coverage.kpis.registrations,total,'Canonical-name joined duplicates do not inflate registrations');assert.equal(coverage.kpis.countries,countryCount);assert.equal(coverage.kpis.unmappedRegistrations,countryAliasUnplaced.length);
   for(const [i,[,country]]of countryAliasCases.entries()){const record=analyzed.records.find(r=>r.id==='ALIAS-REG-'+(i+1));assert.equal(record.countryStatus,'mapped');assert.deepEqual(record.countryIds,[country],'Alias plus canonical spelling is one country, not a conflict');}
   assert.equal(derive(analyzed,{countries:['410']}).kpis.registrations,3,'Canonical country filters match all three Korean source spellings');
-  const siteViews=deriveSiteViews(analyzed,{units:['ID']});for(const key of ['ADK','AJG']){const result=siteViews.sites.find(s=>s.key===key).result;assert.equal(result.kpis.registrations,total);assert.equal(result.kpis.countries,7);assert.equal(result.kpis.unmappedRegistrations,countryAliasUnplaced.length);}
+  const siteViews=deriveSiteViews(analyzed,{units:['ID']});for(const key of ['ADK','AJG']){const result=siteViews.sites.find(s=>s.key===key).result;assert.equal(result.kpis.registrations,total);assert.equal(result.kpis.countries,countryCount);assert.equal(result.kpis.unmappedRegistrations,countryAliasUnplaced.length);}
   const activity=deriveActivity(analyzed,{units:['ID']},{year:2026});
   for(const metric of ['submissions','approvals','renewals','keySubmissions','keyApprovals']){
     assert.equal(activity.metrics[metric].count,total,metric+' overall achievements remain distinct and unchanged');
-    const mapped=deriveActivitySites(activity,{metric});assert.equal(mapped.count,total);assert.equal(mapped.countryCount,7);assert.equal(mapped.unplacedCount,countryAliasUnplaced.length);
-    for(const key of ['ADK','AJG']){const site=mapped.sites.find(s=>s.key===key);assert.equal(site.count,total);assert.equal(site.countryCount,7);assert.equal(site.unplacedCount,countryAliasUnplaced.length);assert.equal(site.countries.find(c=>c.id==='410').count,3);}
+    const mapped=deriveActivitySites(activity,{metric});assert.equal(mapped.count,total);assert.equal(mapped.countryCount,countryCount);assert.equal(mapped.unplacedCount,countryAliasActivityUnplaced.length);assert.equal(mapped.groups.find(g=>g.key==='who').count,1);assert.equal(mapped.groups.find(g=>g.key==='eu').count,1);
+    for(const key of ['ADK','AJG']){const site=mapped.sites.find(s=>s.key===key);assert.equal(site.count,total);assert.equal(site.countryCount,countryCount);assert.equal(site.unplacedCount,countryAliasActivityUnplaced.length);assert.equal(site.countries.find(c=>c.id==='410').count,3);assert.equal(site.groups.find(g=>g.key==='who').count,1);assert.equal(site.groups.find(g=>g.key==='eu').count,1);}
   }
   const activityFiltered=deriveActivity(analyzed,{countries:['410']},{year:2026});assert.equal(activityFiltered.metrics.approvals.count,3);assert.equal(deriveActivitySites(activityFiltered).countryCount,1);
   const first=rows[0],countryConflict=model([{...first,Product:'Visible'},{...first,Product:'Hidden',Country:'Germany',RegistrationCountry:'Germany'}]);
   const filteredConflict=derive(countryConflict,{products:['Visible']});assert.equal(filteredConflict.records[0].countryStatus,'conflict');assert.deepEqual(filteredConflict.records[0].countryIds,[],'A corrected alias must not hide a genuine conflicting registration country');assert.equal(filteredConflict.kpis.unmappedRegistrations,1);
   const dateConflict=model([{...first,Product:'Visible'},{...first,Product:'Hidden',Country:'South Korea',RegistrationCountry:'South Korea',ActualApproval:'2026-04-02'}]);
   const conflictActivity=deriveActivity(dateConflict,{products:['Visible'],countries:['410']},{year:2026});assert.equal(conflictActivity.metrics.approvals.count,0,'Filtering one spelling/product cannot hide a canonical RO actual-date conflict');assert.equal(conflictActivity.metrics.submissions.count,1);
+  const {activityGroupRows}=require('./activity-group-browser-checks.cjs');const groupRows=activityGroupRows(),before=JSON.stringify(groupRows),groupModel=model(groupRows);
+  const groupActivity=(state={},year=2026,m=groupModel)=>deriveActivity(m,{units:['ID'],...state},{year});
+  const group=(view,key)=>view.groups.find(g=>g.key===key),site=(view,key)=>[...view.sites,view.other,view.unassigned].find(s=>s.key===key);
+  for(const metric of ['submissions','approvals','renewals','keySubmissions','keyApprovals']){
+    const v=deriveActivitySites(groupActivity(),{metric}),prefix=metric==='submissions'||metric==='keySubmissions'?'GROUP-SUB-':'GROUP-RO-';
+    assert.equal(v.count,8);assert.equal(v.countryCount,1,'WHO/EU memberships do not invent national coverage');assert.equal(v.groupCount,4,'One record shared across WHO/EU is counted once in group total');assert.equal(v.unplacedCount,4);
+    assert.deepEqual(group(v,'who').records.map(r=>r.id).sort(),['SHARED','UNASSIGNED','X'].map(id=>prefix+id));assert.deepEqual(group(v,'eu').records.map(r=>r.id).sort(),['OTHER','UNASSIGNED','X'].map(id=>prefix+id));
+    assert.deepEqual(group(site(v,'ADK'),'who').records.map(r=>r.id),[prefix+'SHARED'],'ADK must not borrow WHO from another site on the same record');assert.deepEqual(group(site(v,'ADK'),'eu').records.map(r=>r.id),[prefix+'X']);assert.equal(group(site(v,'ABO'),'eu').count,0);
+    assert(group(site(v,'ADK'),'eu').records[0].rows.every(r=>['EU','European Union (EU - Multicountry)'].includes(r.Country)),'Group evidence contains only source rows for that group');
+    for(const key of ['who','eu']){const blank=group(v.unassigned,key);assert.equal(blank.count,1);assert(blank.records[0].rows.every(r=>!r.Manufacturer&&!r.RegistrationManufacturingSite),'A known national site cannot fill a blank group membership');}
+    assert.equal(group(v.other,'eu').count,1);assert.equal(site(v,'ADK').countries.find(c=>c.id==='250').count,2);assert.equal(v.countries.length,1);
+  }
+  const previous=deriveActivitySites(groupActivity({},2025));assert.equal(previous.count,1);assert.equal(group(previous,'eu').count,1);assert.equal(group(previous,'who').count,0);
+  const product=deriveActivitySites(groupActivity({products:['Alpha']}));assert.equal(group(product,'who').count,2);assert.equal(group(site(product,'ABO'),'who').count,0);assert.equal(group(product,'eu').count,3);
+  const rawWho=deriveActivitySites(groupActivity({countries:['raw:who']}));assert.equal(rawWho.count,1,'Raw WHO filter remains distinct from the WHO (Multi-country) source option');assert.equal(group(rawWho,'who').count,1);assert.equal(group(rawWho,'eu').count,0);
+  const unavailable=omit=>analyze(groupRows,{countries,now:'2026-11-04',mappedFields:FIELD_NAMES.filter(f=>!omit.includes(f))});
+  for(const omit of [['Country','RegistrationCountry'],['ActualApproval']]){const v=deriveActivitySites(groupActivity({},2026,unavailable(omit)));for(const key of ['who','eu']){assert.equal(group(v,key).count,null);assert.equal(group(v,key).available,false);}}
+  const noSites=deriveActivitySites(groupActivity({},2026,unavailable(['Manufacturer','RegistrationManufacturingSite'])));assert.equal(group(noSites,'who').count,3);assert.equal(group(site(noSites,'ADK'),'who').count,null);
+  const empty=deriveActivitySites(groupActivity({},2026,model([])));assert.equal(group(empty,'who').count,0);assert.equal(group(empty,'eu').count,0);assert.equal(group(empty,'who').available,true);assert.equal(JSON.stringify(groupRows),before,'Grouping preserves every original source row');
+  console.log('PASS Activity groups: exact raw aliases, national/group overlap, all metrics, site evidence, Other/Unassigned, eligibility, raw filters and unavailable versus zero.');
   console.log('PASS country aliases: exact source spellings, unchanged geometry/identities, shared Coverage/Activity/site resolution, deduplication, canonical filtering/conflicts and preserved unplaced groups.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -26,8 +26,11 @@ const SOURCE_ALIASES = {
   ],
   DOM: ['Dominican Republic (the)'],
   KOR: ['Korea (the Republic of)', 'Korea (Republic of)', 'Korea (the Republic of)/South Korea'],
+  MKD: ['Macedonia'],
+  MNP: ['Northern Mariana Islands (the)'],
   MMR: ['Myanmar/Burma'],
   PHL: ['Philippines (the)'],
+  RUS: ['Russian Federation (the)/Russia'],
   ARE: ['United Arab Emirates (the)']
 };
 const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
