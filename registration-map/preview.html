@@ -36,6 +36,8 @@
 .registration-map .map-site-name{overflow-wrap:anywhere}
 .registration-map.map-narrow .map-main,.registration-map.map-narrow .map-main[data-list-width=wide]{grid-template-columns:minmax(0,1fr)}
 .registration-map.map-narrow .map-canvas-panel{min-height:380px}
+.registration-map.map-narrow .map-canvas-panel:not(.map-overview){height:max-content}
+.registration-map.map-narrow .map-canvas-panel:not(.map-overview)>.map-world{contain:size}
 .registration-map.map-narrow .map-widen-list{display:none}
 .registration-map.map-narrow .map-side{height:360px;max-height:360px;min-height:280px}
 @media(pointer:coarse){.registration-map .map-list-toggle,.registration-map .map-widen-list,.registration-map .map-sort,.registration-map .map-side td button{min-height:44px}}
