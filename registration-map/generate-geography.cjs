@@ -18,6 +18,9 @@ const SIMPLIFY_TOLERANCE = 0.12;
 // would turn ambiguous/multicountry values into invented national coverage.
 const SOURCE_ALIASES = {
   BOL: ['Bolivia (Plurinational State of)'],
+  CPV: ['Cape Verde Islands'],
+  COK: ['Cook Islands (the) (NZ)'],
+  CZE: ['Czechia/Czech Republic'],
   COD: [
     'Congo (the Democratic Republic of the)',
     'Congo (Democratic Republic of the)',
@@ -25,12 +28,15 @@ const SOURCE_ALIASES = {
     'Congo (the Democratic Republic of the)/Democratic Republic of Congo'
   ],
   DOM: ['Dominican Republic (the)'],
+  IRN: ['Iran (Islamic Republic of)'],
   KOR: ['Korea (the Republic of)', 'Korea (Republic of)', 'Korea (the Republic of)/South Korea'],
+  LAO: ["Lao People's Democratic Republic (the)/Laos", 'Lao People\u2019s Democratic Republic (the)/Laos'],
   MKD: ['Macedonia'],
   MNP: ['Northern Mariana Islands (the)'],
   MMR: ['Myanmar/Burma'],
   PHL: ['Philippines (the)'],
   RUS: ['Russian Federation (the)/Russia'],
+  TZA: ['Tanzania, the United Republic of'],
   ARE: ['United Arab Emirates (the)']
 };
 const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');

@@ -107,7 +107,7 @@ console.log(`Geography checks passed: ${countries.length} features, ${pathPoints
 
 (async()=>{
   const {FIELD_NAMES,analyze,derive,deriveSiteViews,deriveActivity,deriveActivitySites}=await import('./logic.mjs');
-  const {countryAliasCases,countryAliasUnplaced,countryAliasActivityUnplaced,countryAliasRows}=require('./activity-map-browser-checks.cjs');
+  const {countryAliasCases,countryAliasAdditions,countryAliasUnplaced,countryAliasActivityUnplaced,countryAliasRows}=require('./activity-map-browser-checks.cjs');
   for(const [raw,id]of countryAliasCases)assert.equal(nameOwners.get(normalize(raw)),id,'Exact source label must resolve: '+raw);
   for(const raw of countryAliasUnplaced.filter(Boolean))assert(!nameOwners.has(normalize(raw)),'Never guess a country for '+raw);
   const rows=countryAliasRows(),total=countryAliasCases.length+countryAliasUnplaced.length,countryCount=new Set(countryAliasCases.map(([,id])=>id)).size;
@@ -118,9 +118,19 @@ console.log(`Geography checks passed: ${countries.length} features, ${pathPoints
   assert.equal(derive(analyzed,{countries:['410']}).kpis.registrations,3,'Canonical country filters match all three Korean source spellings');
   const siteViews=deriveSiteViews(analyzed,{units:['ID']});for(const key of ['ADK','AJG']){const result=siteViews.sites.find(s=>s.key===key).result;assert.equal(result.kpis.registrations,total);assert.equal(result.kpis.countries,countryCount);assert.equal(result.kpis.unmappedRegistrations,countryAliasActivityUnplaced.length);}
   const activity=deriveActivity(analyzed,{units:['ID']},{year:2026});
+  const addedNames=new Set(countryAliasAdditions.map(([raw])=>normalize(raw))),withoutNewAliases=countries.map(c=>({...c,aliases:c.aliases.filter(a=>!addedNames.has(normalize(a)))}));
+  const beforeAliases=analyze(rows,{countries:withoutNewAliases,now:'2026-11-04',mappedFields:FIELD_NAMES}),oldCoverage=derive(beforeAliases,{units:['ID']});
+  assert.equal(oldCoverage.kpis.registrations,coverage.kpis.registrations,'Alias corrections preserve every registration identity');
+  assert.equal(oldCoverage.kpis.unmappedRegistrations-coverage.kpis.unmappedRegistrations,countryAliasAdditions.length,'Seven formerly unmatched source spellings leave the unplaced review without losing records');
+  for(const [raw,id]of countryAliasAdditions){
+    const r={...rows[0],RegistrationCountry:raw,Country:'France'},primary=model([r]);assert.deepEqual(primary.records[0].countryIds,[id],'Registration country takes precedence for '+raw);
+    const conflicting=model([{...r,Product:'Visible'},{...r,RegistrationCountry:'Germany',Product:'Hidden'}]),scoped=derive(conflicting,{products:['Visible']});assert.equal(scoped.kpis.unmappedRegistrations,1);assert.equal(scoped.kpis.mappedRegistrations,0,'A newly recognized alias cannot conceal conflicting country evidence');
+    const application=deriveActivitySites(deriveActivity(model([{...r,Country:raw,RegistrationCountry:'Germany'}]),{},{year:2026}));assert.deepEqual(application.countries.map(c=>c.id),[id],'Activity country takes precedence for '+raw);
+  }
   for(const metric of ['submissions','approvals','renewals','keySubmissions','keyApprovals']){
     assert.equal(activity.metrics[metric].count,total,metric+' overall achievements remain distinct and unchanged');
     const mapped=deriveActivitySites(activity,{metric});assert.equal(mapped.count,total);assert.equal(mapped.countryCount,countryCount);assert.equal(mapped.unplacedCount,countryAliasActivityUnplaced.length);assert.equal(mapped.groups.find(g=>g.key==='who').count,1);assert.equal(mapped.groups.find(g=>g.key==='eu').count,1);
+    const previous=deriveActivitySites(deriveActivity(beforeAliases,{units:['ID']},{year:2026}),{metric});assert.equal(previous.count,mapped.count,metric+' overall achievements never change when country aliases improve');assert.equal(previous.unplacedCount-mapped.unplacedCount,countryAliasAdditions.length,metric+' unplaced record count falls by the corrected seven source spellings');
     for(const key of ['ADK','AJG']){const site=mapped.sites.find(s=>s.key===key);assert.equal(site.count,total);assert.equal(site.countryCount,countryCount);assert.equal(site.unplacedCount,countryAliasActivityUnplaced.length);assert.equal(site.countries.find(c=>c.id==='410').count,3);assert.equal(site.groups.find(g=>g.key==='who').count,1);assert.equal(site.groups.find(g=>g.key==='eu').count,1);}
   }
   const activityFiltered=deriveActivity(analyzed,{countries:['410']},{year:2026});assert.equal(activityFiltered.metrics.approvals.count,3);assert.equal(deriveActivitySites(activityFiltered).countryCount,1);

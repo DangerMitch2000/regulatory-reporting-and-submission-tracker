@@ -2,6 +2,9 @@
 
 - Uses consistent clickable EU and WHO callouts in Coverage, By site, Site overview and Activity.
 - Replaces the fragmented dashed EU member borders with a solid boundary derived by dissolving shared borders. Country fills and national drilldowns remain intact.
+- Uses a simpler EU guide at small map sizes and each site's own colour for Activity outlines and connecting lines.
+- Keeps mini-map, touch and narrow-screen callouts in a separate row below the map, preserving country tap targets.
+- Recognises the supplied Cape Verde, Cook Islands, Iran, Tanzania, Laos and Czechia labels across all four modes without changing country geometry or inflating totals.
 - Adds distinct EU/WHO registration groups to Coverage views, using the same filters and canonical country checks as their registration totals. Recognised groups leave Unplaced; conflicting source evidence still needs review.
 - Keeps geographic country counts separate from grouped records. Shared registrations and activities count once overall.
 - Remembers Country selections separately for Activity and Coverage so their different source-country rules do not leave stale filters when switching views.

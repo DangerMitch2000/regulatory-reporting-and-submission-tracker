@@ -27,12 +27,12 @@ function activityMapRows(){
 async function mapBounds(root){return root.evaluate(element=>{
   const rect=n=>{const r=n.getBoundingClientRect();return{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
   const visual=element.querySelector('.registration-map'),panel=element.querySelector('.map-activity');
-  return{visual:rect(visual),outer:[visual.clientWidth,visual.scrollWidth,visual.clientHeight,visual.scrollHeight],panel:rect(panel),panelScroll:[panel.clientHeight,panel.scrollHeight],cards:[...element.querySelectorAll('.map-activity-site-card')].map(card=>({card:rect(card),svg:rect(card.querySelector('svg')),title:rect(card.querySelector('h3')),titleFont:parseFloat(getComputedStyle(card.querySelector('h3 button')).fontSize)}))};
+  return{visual:rect(visual),outer:[visual.clientWidth,visual.scrollWidth,visual.clientHeight,visual.scrollHeight],panel:rect(panel),panelScroll:[panel.clientHeight,panel.scrollHeight],cards:[...element.querySelectorAll('.map-activity-site-card')].map(card=>({card:rect(card),svg:rect(card.querySelector('.map-activity-mini-world')),title:rect(card.querySelector('h3')),titleFont:parseFloat(getComputedStyle(card.querySelector('h3 button')).fontSize)}))};
 });}
-function assertMapBounds(g,{width,allVisible}){
+function assertMapBounds(g,{width,allVisible,minimumGeographyHeight=115}){
   assert.equal(g.cards.length,6,'All six sites are present at'+width);assert(g.outer[1]<=g.outer[0]+1,'No outer horizontal overflow at'+width);
   for(const [i,c]of g.cards.entries()){
-    assert(c.titleFont>=16,'Site titles stay readable at'+width);assert(c.svg.width>=200&&c.svg.height>=115,'Each site has meaningful geography area at'+width+':'+JSON.stringify(c));
+    assert(c.titleFont>=16,'Site titles stay readable at'+width);assert(c.svg.width>=200&&c.svg.height>=minimumGeographyHeight,'Each site has meaningful geography area at'+width+':'+JSON.stringify(c));
     assert(c.title.bottom<=c.svg.top+1&&c.svg.left>=c.card.left-1&&c.svg.right<=c.card.right+1&&c.svg.bottom<=c.card.bottom+1,'Site heading and map do not overlap or leave their card');
     for(let j=i+1;j<g.cards.length;j++){const a=c.card,b=g.cards[j].card;assert(a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1,'Site cards never overlap');}
     if(allVisible)assert(c.card.top>=g.panel.top-1&&c.card.bottom<=g.panel.bottom+1&&c.card.bottom<=g.visual.bottom+1,'All six maps fit in the executive slide at'+width+':'+JSON.stringify(g));
@@ -96,13 +96,17 @@ async function activityMapTouchChecks(page){
   try{await page.evaluate(({id,rows})=>coverageHarness.send(id,rows,{width:390,height:900}),{id,rows:activityMapRows()});const root=page.locator('#'+id);await root.locator('[data-map-view="activity"]').tap();const brazil=root.locator('.map-activity-site-card[data-site-key="ADK"] path[data-activity-site-country="076"]');await brazil.scrollIntoViewIfNeeded();await brazil.tap();assert.deepEqual(await root.locator('.map-activity-table tbody tr').evaluateAll(nodes=>nodes.map(n=>n.dataset.activityId)),['MAP-RO-SHARED']);const back=root.locator('[data-activity-action="back-maps"]');assert((await back.boundingBox()).height>=44,'Back to maps remains a usable touch target');await back.tap();assert.equal((await page.evaluate(id=>coverageHarness.snapshot(id).state.activity,id)).view,'map');console.log('PASS Activity-map touch: country drill and44px return-to-map control.');}
   finally{await page.evaluate(async id=>{const r=coverageHarness.instances[id];r.visual.destroy();await r.visual.queue;r.element.remove();},id);}
 }
+const countryAliasAdditions=[
+  ['Cape Verde Islands','132','Cape Verde'],['Cook Islands (the) (NZ)','184','Cook Islands'],['Iran (Islamic Republic of)','364','Iran'],
+  ['Tanzania, the United Republic of','834','Tanzania'],["Lao People's Democratic Republic (the)/Laos",'418','Laos'],["Lao People’s Democratic Republic (the)/Laos",'418','Laos'],['Czechia/Czech Republic','203','Czech Republic']
+];
 const countryAliasCases=[
   ['Korea (the Republic of)','410','South Korea'],['Korea (Republic of)','410','South Korea'],['Korea (the Republic of)/South Korea','410','South Korea'],
   ['Bolivia (Plurinational State of)','068','Bolivia'],['Myanmar/Burma','104','Myanmar'],['Philippines (the)','608','Philippines'],
   ['United Arab Emirates (the)','784','United Arab Emirates'],['Dominican Republic (the)','214','Dominican Republic'],
   ['Congo (the Democratic Republic of the)','180','Democratic Republic of the Congo'],['Congo (Democratic Republic of the)','180','Democratic Republic of the Congo'],
   ['Congo (the Democratic Republic of the)/Democratic Republic of the Congo','180','Democratic Republic of the Congo'],['Congo (the Democratic Republic of the)/Democratic Republic of Congo','180','Democratic Republic of the Congo'],
-  ['Russian Federation (the)/Russia','643','Russia'],['Northern Mariana Islands (the)','580','Northern Mariana Islands'],['Macedonia','807','North Macedonia']
+  ['Russian Federation (the)/Russia','643','Russia'],['Northern Mariana Islands (the)','580','Northern Mariana Islands'],['Macedonia','807','North Macedonia'],...countryAliasAdditions
 ];
 // First two labels are explicit groups in all views, never individual countries.
 const countryAliasUnplaced=['WHO (Multi-country)','EU Multicountry','Zanzibar','Congo','Korea','Congo (the Democratic Republic of the)/Democratic...','Atlantis','','Tokelau (NZ)'];
@@ -125,11 +129,17 @@ async function countryAliasChecks(page){
     assert.equal((await snap()).metrics[1],total,'Recognizing aliases does not change overall distinct registration totals');
     for(const [country]of countryTotals){await root.locator('.map-world path[data-country="'+country+'"]').focus();await page.keyboard.press('Enter');assert.deepEqual((await ids()).sort(),expectedIds(country,'ALIAS-REG-').sort(),'Coverage resolves real source names for'+country);}
     await mode('site').click();await root.locator('button[data-site-key="ADK"][aria-pressed]').click();await root.locator('.map-world path[data-country="410"]').focus();await page.keyboard.press('Enter');assert.deepEqual((await ids()).sort(),expectedIds('410','ALIAS-REG-').sort(),'By site uses the same canonical aliases');
+    for(const country of new Set(countryAliasAdditions.map(([,id])=>id))){await root.locator('.map-world path[data-country="'+country+'"]').focus();await page.keyboard.press('Enter');assert.deepEqual((await ids()).sort(),expectedIds(country,'ALIAS-REG-').sort(),'By site resolves new photo labels for'+country);}
     await mode('overview').click();const overview=root.locator('.map-site-card[data-site-key="AJG"]');assert.equal(Number(await overview.getAttribute('data-registration-count')),total);await overview.locator('path[data-site-country="068"]').focus();await page.keyboard.press('Enter');assert.deepEqual(await ids(),expectedIds('068','ALIAS-REG-'),'Site overview drills into the corrected Bolivia name');
+    for(const country of new Set(countryAliasAdditions.map(([,id])=>id))){await overview.locator('path[data-site-country="'+country+'"]').focus();await page.keyboard.press('Enter');assert.deepEqual((await ids()).sort(),expectedIds(country,'ALIAS-REG-').sort(),'Overview resolves new photo labels for'+country);}
     await mode('activity').click();assert.equal(Number(await panel.locator('[data-activity-headline="selected"]').getAttribute('data-count')),total);assert.equal(Number(await panel.locator('[data-activity-headline="countries"]').getAttribute('data-count')),countryTotals.size);
     assert.equal(Number(await panel.locator('[data-activity-unplaced="all"]').getAttribute('data-count')),countryAliasActivityUnplaced.length);
     for(const key of ['who','eu'])assert.equal(Number(await panel.locator('.map-activity-map-tools [data-activity-group="'+key+'"]').getAttribute('data-count')),1,'Supported groups are separate from country coverage');
-    for(const [country,count]of countryTotals){const p=panel.locator('.map-activity-site-card[data-site-key="ADK"] path[data-activity-site-country="'+country+'"]');assert.equal(Number(await p.getAttribute('data-count')),count);assert.equal(await p.getAttribute('aria-disabled'),'false');await p.focus();await page.keyboard.press('Enter');assert.deepEqual((await activityIds()).sort(),expectedIds(country,'ALIAS-RO-').sort(),'Activity alias drill remains distinct');await panel.locator('[data-activity-action="back-maps"]').click();}
+    for(const [country,count]of countryTotals){
+      const p=panel.locator('.map-activity-site-card[data-site-key="ADK"] path[data-activity-site-country="'+country+'"]');assert.equal(Number(await p.getAttribute('data-count')),count);assert.equal(await p.getAttribute('aria-disabled'),'false');await p.focus();await page.keyboard.press('Enter');assert.deepEqual((await activityIds()).sort(),expectedIds(country,'ALIAS-RO-').sort(),'Activity alias drill remains distinct');
+      if(['184','418'].includes(country)){await panel.getByRole('button',{name:'CSV',exact:true}).click();const exported=await page.evaluate(id=>coverageHarness.instances[id].exports.at(-1)[0],id);assert.deepEqual(exported.trim().split(/\r?\n/).slice(1).map(line=>line.split(',')[1].replace(/^"|"$/g,'')).sort(),expectedIds(country,'ALIAS-RO-').sort(),'Corrected source aliases export only the selected country records');assert.match(exported,country==='184'?/Cook Islands/:/Laos/);assert.doesNotMatch(exported,/New Zealand|UNPLACED/,'Cook Islands source suffix must not assign records to New Zealand');}
+      await panel.locator('[data-activity-action="back-maps"]').click();
+    }
     await panel.locator('[data-activity-site="ADK"]').click();const countries=root.locator('details[data-filter="countries"]');await countries.locator('summary').click();await countries.getByRole('checkbox',{name:'South Korea',exact:true}).check();await countries.locator('summary').click();assert.deepEqual((await activityIds()).sort(),expectedIds('410','ALIAS-RO-').sort(),'Country filtering uses canonical names after alias correction');
     await panel.getByRole('button',{name:'CSV',exact:true}).click();let csv=await page.evaluate(id=>coverageHarness.instances[id].exports.at(-1)[0],id);assert.deepEqual(csv.trim().split(/\r?\n/).slice(1).map(line=>line.split(',')[1].replace(/^"|"$/g,'')).sort(),expectedIds('410','ALIAS-RO-').sort());assert.match(csv,/South Korea/);assert.doesNotMatch(csv,/North Korea|UNPLACED/);
     await root.getByRole('button',{name:'Reset filters',exact:true}).click();await panel.locator('[data-activity-action="back-maps"]').click();await panel.locator('[data-activity-unplaced="all"]').click();assert.deepEqual((await activityIds()).sort(),countryAliasActivityUnplaced.map((_,i)=>'ALIAS-RO-UNPLACED-'+(i+2)).sort(),'Ambiguous, truncated, unsupported and unknown labels remain unplaced');
@@ -139,4 +149,4 @@ async function countryAliasChecks(page){
     console.log('PASS country aliases: exact source labels in Coverage/By site/overview/Activity, distinct joins, country filters, scoped CSV, unchanged totals and honest unsupported/ambiguous unplaced labels.');
   }finally{await page.evaluate(async id=>{const r=coverageHarness.instances[id];r.visual.destroy();await r.visual.queue;r.element.remove();},id);await page.setViewportSize({width:1280,height:900});}
 }
-module.exports={activityMapRows,SIX,activityMapChecks,activityMapTouchChecks,countryAliasCases,countryAliasUnplaced,countryAliasActivityUnplaced,countryAliasRows,countryAliasChecks,mapBounds,assertMapBounds};
+module.exports={activityMapRows,SIX,activityMapChecks,activityMapTouchChecks,countryAliasCases,countryAliasAdditions,countryAliasUnplaced,countryAliasActivityUnplaced,countryAliasRows,countryAliasChecks,mapBounds,assertMapBounds};

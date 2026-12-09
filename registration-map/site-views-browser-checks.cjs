@@ -151,6 +151,7 @@ async function siteViewTouchChecks(page,{artifacts,packaged}={}){
   for(const name of ['coverage','site','overview'])assert((await mode(name).boundingBox()).height>=44,'Touch mode control has44px target: '+name);
   await mode('site').tap();const abo=root.locator('button[data-site-key="ABO"][aria-pressed]');assert((await abo.boundingBox()).height>=44);await abo.tap();
   await mode('overview').tap();const country=root.locator('.map-site-card[data-site-key="ABO"] [data-site-country="372"]');await country.scrollIntoViewIfNeeded();
+  await require('./coverage-group-browser-checks.cjs').assertCountryTouchClear(root.locator('.map-site-card[data-site-key="ABO"]'),'.map-mini-world');
   const hit=await country.evaluate(node=>{const r=node.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;window.siteTouchTrace=[];for(const type of ['pointerdown','touchstart','click'])node.closest('.registration-map').addEventListener(type,e=>window.siteTouchTrace.push({type,country:e.target.getAttribute('data-site-country'),x:e.clientX,y:e.clientY}),{once:true,capture:true});return {bounds:{x:r.x,y:r.y,width:r.width,height:r.height},center:{x,y},centerCountry:document.elementFromPoint(x,y)?.getAttribute('data-site-country'),viewport:{width:innerWidth,height:innerHeight,scale:visualViewport?.scale}};});
   if(artifacts)await page.screenshot({path:path.join(artifacts,(packaged?'package-':'source-')+'sites-touch-before-country.png'),fullPage:true});
   await country.tap();const trace=await page.evaluate(()=>window.siteTouchTrace);

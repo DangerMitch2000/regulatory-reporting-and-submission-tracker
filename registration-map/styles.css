@@ -209,4 +209,10 @@
 .registration-map .map-group-callout[aria-disabled=true]{opacity:.66;cursor:default}
 .registration-map .map-group-callout:focus rect,.registration-map .map-group-callout:hover rect{stroke:var(--accent);stroke-width:2}
 .registration-map .map-group-globe{fill:none;stroke:var(--fg);stroke-width:1;pointer-events:none}
+.registration-map .map-activity-site-card{--map-group-guide:var(--activity-site-color)}
+.registration-map.map-high-contrast .map-activity-site-card{--map-group-guide:var(--fg)}
+.registration-map .map-group-controls{display:block;width:100%;flex:0 0 auto;overflow:visible;margin-top:4px}
+.registration-map .map-world[hidden]+.map-group-controls{display:none!important}
+.registration-map[data-map-view=overview] .map-mini-world[data-map-group-layout=row]{min-height:0}
+.registration-map .map-site-card>.map-group-controls{margin-top:0}
 .registration-map .map-overview-group-tools{display:flex;align-items:center;gap:4px;font-size:13px}
