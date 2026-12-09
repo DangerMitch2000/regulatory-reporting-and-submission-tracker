@@ -97,6 +97,7 @@
 .registration-map[data-map-view=overview] .map-mini-world{min-height:160px}
 .registration-map[data-map-view=overview] .map-footer{font-size:11px}
 @media(pointer:coarse){.registration-map .map-overview-controls button,.registration-map[data-map-view=overview] .map-metric{min-height:44px}}
+@media(pointer:coarse){.registration-map.map-narrow[data-map-view=overview] .map-site-overview{grid-auto-rows:minmax(270px,1fr)}.registration-map.map-narrow[data-map-view=overview] .map-site-card{min-height:270px}}
 
 /* Activity is a separate full-width work list; it does not crowd the maps. */
 .registration-map>.map-activity{display:flex;flex-direction:column;gap:8px;flex:1;min-height:320px;min-width:0;overflow:auto}

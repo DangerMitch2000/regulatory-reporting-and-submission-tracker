@@ -235,15 +235,18 @@ async function run({packaged, checks} = {}) {
     touch.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
     await touch.clock.setFixedTime(new Date('2026-11-04T12:00:00Z'));
     await touch.goto('http://127.0.0.1:'+server.address().port+'/');
-    if(!checks||checks==='registration-list')await listChecks.registrationListTouchChecks(touch,{artifacts,packaged:!!packaged});
-    if(!checks||checks==='site-views'||checks==='site-touch'||checks==='groups')await siteChecks.siteViewTouchChecks(touch,{artifacts,packaged:!!packaged});
-    if(!checks||checks==='overview-layout')await overviewChecks.overviewLayoutTouchChecks(touch);
-    if(!checks||checks==='activity')await activityChecks.activityTouchChecks(touch);
-    if(!checks||checks==='activity-map'||checks==='groups')await activityMapChecks.activityMapTouchChecks(touch);
-    if(!checks||checks==='activity-groups'||checks==='groups')await activityGroupChecks.activityGroupTouchChecks(touch);
-    if(!checks||checks==='coverage-groups'||checks==='groups')await coverageGroupChecks.coverageGroupTouchChecks(touch);
-    if(!checks||checks==='coverage-groups'||checks==='group-country-touch'||checks==='groups'||checks==='alias-outline')await coverageGroupChecks.groupCountryTouchChecks(touch);await touch.close();
-    if(checks){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
+    // Tail mode retains the exact full-suite touch order and every later host
+    // lifecycle check; it skips only the already verified desktop feature block.
+    const allTouch=!checks||checks==='tail';
+    if(allTouch||checks==='registration-list')await listChecks.registrationListTouchChecks(touch,{artifacts,packaged:!!packaged});
+    if(allTouch||checks==='site-views'||checks==='site-touch'||checks==='groups')await siteChecks.siteViewTouchChecks(touch,{artifacts,packaged:!!packaged});
+    if(allTouch||checks==='overview-layout')await overviewChecks.overviewLayoutTouchChecks(touch);
+    if(allTouch||checks==='activity')await activityChecks.activityTouchChecks(touch);
+    if(allTouch||checks==='activity-map'||checks==='groups')await activityMapChecks.activityMapTouchChecks(touch);
+    if(allTouch||checks==='activity-groups'||checks==='groups')await activityGroupChecks.activityGroupTouchChecks(touch);
+    if(allTouch||checks==='coverage-groups'||checks==='groups')await coverageGroupChecks.coverageGroupTouchChecks(touch);
+    if(allTouch||checks==='coverage-groups'||checks==='group-country-touch'||checks==='groups'||checks==='alias-outline')await coverageGroupChecks.groupCountryTouchChecks(touch);await touch.close();
+    if(checks&&checks!=='tail'){assert.deepEqual(errors,[]);assert.deepEqual(external,[]);return;}
     await businessUnitStartupChecks(page);
     await productFamilyChecks(page, packaged);
     await page.evaluate(() => coverageHarness.create('first'));
