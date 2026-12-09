@@ -54,6 +54,15 @@ const unique = values => [...new Set(values)];
 const compare = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const sorted = values => unique(values.filter(Boolean)).sort(compare);
 const norm = value => text(value).normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+// Explicit source groups are not geographic aliases or evidence that every
+// country within a group has a national authorization.
+export const COUNTRY_GROUPS = Object.freeze([
+  { key: 'who', label: 'WHO', aliases: ['WHO', 'WHO (Multi-country)'] },
+  { key: 'eu', label: 'European Union', aliases: ['EU', 'European Union', 'European Union (EU - Multicountry)', 'EU Multicountry'] }
+].map(group => Object.freeze({ ...group, aliases: Object.freeze(group.aliases) })));
+const countryGroupByLabel = new Map(COUNTRY_GROUPS.flatMap(group => group.aliases.map(alias => [norm(alias), group.key])));
+const countryGroupByKey = new Map(COUNTRY_GROUPS.map(group => [group.key, group]));
+export function countryGroupKey(value) { return countryGroupByLabel.get(norm(value)) || null; }
 const countryKey = value => /^\d{1,3}$/.test(text(value)) ? text(value).padStart(3, '0') : norm(value);
 const rawDate = value => value instanceof Date
   ? Number.isFinite(value.valueOf()) ? value.toISOString() : 'Invalid Date'
@@ -137,10 +146,10 @@ function countryIndex(countries) {
 function resolveCountry(row, index, byId) {
   const primary = text(row.RegistrationCountry), fallback = text(row.Country);
   const raw = primary || fallback, ids = index.get(countryKey(raw));
-  const id = ids?.size === 1 ? [...ids][0] : null;
-  return { raw, id, name: id ? byId.get(id)?.name || id : '',
+  const groupKey = countryGroupKey(raw), id = !groupKey && ids?.size === 1 ? [...ids][0] : null;
+  return { raw, id, groupKey, name: id ? byId.get(id)?.name || id : groupKey ? countryGroupByKey.get(groupKey).label : '',
     source: primary ? 'RegistrationCountry' : fallback ? 'Country' : '',
-    status: !raw ? 'missing' : id ? 'mapped' : ids?.size > 1 ? 'ambiguous' : 'unmapped' };
+    status: !raw ? 'missing' : groupKey ? 'group' : id ? 'mapped' : ids?.size > 1 ? 'ambiguous' : 'unmapped' };
 }
 
 export function safeURL(value) {
@@ -220,15 +229,19 @@ function makeRecord(id, rows, now, missingKey = '') {
   if (!states.length || state === 'Not recorded') issues.push('Registration state not recorded; approval cannot be assumed.');
   else if (rows.some(row => !text(row.RegistrationState))) issues.push('Registration state is missing on some source rows.');
   if (states.some(value => !STATE_NAMES.includes(value))) issues.push('Unrecognized registration state.');
-  const identities = unique(rows.map(row => row._country.id ? 'id:' + row._country.id : row._country.raw ? 'raw:' + norm(row._country.raw) : '').filter(Boolean));
+  const identities = unique(rows.map(row => row._country.groupKey ? 'group:' + row._country.groupKey
+    : row._country.id ? 'id:' + row._country.id : row._country.raw ? 'raw:' + norm(row._country.raw) : '').filter(Boolean));
   const resolvedIds = sorted(rows.map(row => row._country.id));
-  const countryStatus = identities.length > 1 ? 'conflict' : !identities.length ? 'missing' : resolvedIds.length ? 'mapped' : 'unmapped';
+  const resolvedGroupKeys = sorted(rows.map(row => row._country.groupKey));
+  const countryStatus = identities.length > 1 ? 'conflict' : !identities.length ? 'missing'
+    : resolvedGroupKeys.length ? 'group' : resolvedIds.length ? 'mapped' : 'unmapped';
   if (countryStatus === 'conflict') issues.push('Conflicting registration countries across source rows; map placement withheld.');
   if (countryStatus === 'unmapped') issues.push('Country is not in the map country catalog; map placement withheld.');
   if (countryStatus === 'missing') issues.push('Registration country and fallback Country are not recorded.');
-  if (countryStatus === 'mapped' && rows.some(row => row._country.status === 'missing')) issues.push('Country is missing on some source rows.');
+  if (['mapped', 'group'].includes(countryStatus) && rows.some(row => row._country.status === 'missing')) issues.push('Country is missing on some source rows.');
   const countryIds = countryStatus === 'mapped' ? resolvedIds : [];
   const countryNames = countryStatus === 'mapped' ? sorted(rows.map(row => row._country.name)) : [];
+  const groupKeys = countryStatus === 'group' ? resolvedGroupKeys : [], groupNames = groupKeys.map(key => countryGroupByKey.get(key).label);
   const startInfo = dateEvidence(rows, 'RegistrationStart'), endInfo = dateEvidence(rows, 'RegistrationEnd', true);
   for (const [label, info] of [['Registration start', startInfo], ['Registration end', endInfo]]) {
     if (['invalid', 'conflict'].includes(info.kind)) issues.push(label + ': ' + info.label + '.');
@@ -248,7 +261,7 @@ function makeRecord(id, rows, now, missingKey = '') {
   if (urls.length && validated.some(value => !value)) issues.push('Invalid registration URL; source link withheld.');
   else if (uniqueUrls.length > 1) issues.push('Conflicting registration URLs; source link withheld.');
   return { id, key: id ? 'id:' + id : missingKey, missingID: !id, state, states, approved,
-    conflicted: states.length > 1 || countryStatus === 'conflict', countryStatus, countryIds, countryNames,
+    conflicted: states.length > 1 || countryStatus === 'conflict', countryStatus, countryIds, countryNames, groupKeys, groupNames,
     countryValues: sorted(rows.map(row => row._country.raw)), usesCountryFallback: rows.some(row => row._country.source === 'Country'),
     start: startInfo.value, end: endInfo.value, startInfo, endInfo, endKind: endInfo.kind,
     daysToExpiry, expiryStatus, reversed, url, urls, issues: unique(issues), rowCount: rows.length,
@@ -274,9 +287,12 @@ export function analyze(sourceRows, { countries = [], now = new Date(), mappedFi
   const review = [...records.filter(record => record.issues.length), ...missingIDRecords];
   const members = memberships(rows);
   const presentCountryIds = new Set(rows.map(row => row._country.id).filter(Boolean));
+  const presentGroupKeys = new Set(rows.map(row => row._country.groupKey).filter(Boolean));
   const options = { products: members.products, sites: members.sites, units: members.units,
     states: sorted([...STATE_NAMES, ...records.map(record => record.state)]),
-    countries: catalog.filter(country => presentCountryIds.has(country.id)).map(({ id, name }) => ({ id, name })).sort((a, b) => compare(a.name, b.name)) };
+    countries: [...catalog.filter(country => presentCountryIds.has(country.id)).map(({ id, name }) => ({ id, name })),
+      ...COUNTRY_GROUPS.filter(group => presentGroupKeys.has(group.key)).map(group => ({ id: 'group:' + group.key, name: group.label }))]
+      .sort((a, b) => compare(a.name, b.name)) };
   const mapped = Array.isArray(mappedFields) ? unique(mappedFields) : FIELD_NAMES.filter(field =>
     (sourceRows || []).some(row => Object.prototype.hasOwnProperty.call(row, field)));
   return { records, missingIDRecords, review, options, countries: catalog, now: today, rows, mappedFields: mapped,
@@ -319,7 +335,7 @@ export function derive(model, state = {}) {
     if (products.size && !products.has(product)) return false;
     if (sites.size && !sites.has(text(row.Manufacturer)) && !sites.has(text(row.RegistrationManufacturingSite))) return false;
     if (units.size && !units.has(text(row.BusinessUnit))) return false;
-    if (countries.size && !countries.has(row._country.id)) return false;
+    if (countries.size && !countries.has(row._country.groupKey ? 'group:' + row._country.groupKey : row._country.id)) return false;
     if (query && !['RegistrationID', 'RegistrationNumber', 'Product', 'ProductID', 'ProductFamily', 'CatalogNumber', 'AppID', 'ROID', 'SubID', 'RegistrationCountry', 'Country']
       .some(field => norm(row[field]).includes(query)) && !norm(row._country.name).includes(query)) return false;
     return true;
@@ -336,9 +352,14 @@ export function derive(model, state = {}) {
   return summarizeResult(model, filters, records, review);
 }
 
-function summarizeResult(model, filters, records, review) {
+function summarizeResult(model, filters, records, review, membershipAvailable = true) {
   const aggregates = new Map(model.countries.map(country => [country.id, { id: country.id, name: country.name,
     count: 0, approvedCount: 0, expiringCount: 0, expiredCount: 0, noEndCount: 0, registrationIds: [] }]));
+  const groupMappingAvailable = membershipAvailable && (model.mappedFields.includes('RegistrationCountry') || model.mappedFields.includes('Country'));
+  const groupsAvailable = groupMappingAvailable && model.mappedFields.includes('RegistrationID');
+  const groups = COUNTRY_GROUPS.map(({ key, label }) => ({ key, label, available: groupsAvailable,
+    count: groupsAvailable ? 0 : null, records: [], recordIds: [] }));
+  const groupsByKey = new Map(groups.map(group => [group.key, group]));
   for (const record of records) for (const id of record.countryIds) {
     const aggregate = aggregates.get(id);
     if (!aggregate) continue;
@@ -348,17 +369,24 @@ function summarizeResult(model, filters, records, review) {
     if (record.expiryStatus === 'expired') aggregate.expiredCount++;
     if (record.expiryStatus === 'noend') aggregate.noEndCount++;
   }
+  if (groupsAvailable) for (const record of records) for (const key of record.groupKeys) {
+    const group = groupsByKey.get(key);
+    group.count++; group.records.push(record); group.recordIds.push(record.id);
+  }
   const matchedRows = records.flatMap(record => record.matchingRows), visibleMembers = memberships(matchedRows);
   const countryValues = [...aggregates.values()];
   const mappedRegistrations = records.filter(record => record.countryIds.length > 0).length;
-  const kpis = { registrations: records.length, mappedRegistrations, unmappedRegistrations: records.length - mappedRegistrations,
+  const groupRegistrations = records.filter(record => record.groupKeys.length > 0).length;
+  const kpis = { registrations: records.length, mappedRegistrations, groupRegistrations,
+    unmappedRegistrations: records.length - mappedRegistrations - groupRegistrations,
     countries: countryValues.filter(country => country.count > 0).length, products: visibleMembers.products.length,
     sites: visibleMembers.sites.length, units: visibleMembers.units.length,
     expiring: records.filter(record => record.expiryStatus === 'next90').length,
     expired: records.filter(record => record.expiryStatus === 'expired').length,
     noEnd: records.filter(record => record.expiryStatus === 'noend').length,
     review: review.length, missingIDRows: review.filter(record => record.missingID).reduce((sum, record) => sum + record.rowCount, 0) };
-  return { records, countries: countryValues, kpis, review, options: model.options, matchedRows, state: filters };
+  return { records, countries: countryValues, groups, groupMappingAvailable, groupCount: groupsAvailable ? groupRegistrations : null,
+    kpis, review, options: model.options, matchedRows, state: filters };
 }
 
 /** Six exact source-site views plus explicit Other/Unassigned buckets. Shared
@@ -386,7 +414,7 @@ export function deriveSiteViews(model, state = {}) {
   const views = definitions.map(definition => {
     const bucket = buckets.get(definition.key);
     return { ...definition, available, result: summarizeResult(model, { ...base.state, siteFocus: definition.key },
-      bucket.records, bucket.review) };
+      bucket.records, bucket.review, available) };
   });
   return { available, mappedFields, base, sites: views.slice(0, SITE_DEFINITIONS.length),
     other: views[SITE_DEFINITIONS.length], unassigned: views[SITE_DEFINITIONS.length + 1] };

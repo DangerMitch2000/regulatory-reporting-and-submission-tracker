@@ -178,13 +178,19 @@ test('Country matching accepts explicit aliases and ISO codes, with no fuzzy joi
     assert.deepEqual(model([row({ RegistrationCountry: label })]).records[0].countryIds, ['250']);
   }
   assert.deepEqual(model([row({ RegistrationCountry: 'UK' })]).records[0].countryIds, ['826']);
-  for (const label of ['Frnace', 'France and Germany', 'European Union']) {
+  for (const label of ['Frnace', 'France and Germany']) {
     const result = view([row({ RegistrationCountry: label })]);
     assert.equal(result.kpis.registrations, 1);
     assert.equal(result.kpis.mappedRegistrations, 0);
     assert.equal(result.kpis.unmappedRegistrations, 1);
     assert.equal(result.review.length, 1);
   }
+  const grouped = view([row({ RegistrationCountry: 'European Union' })]);
+  assert.equal(grouped.kpis.registrations, 1);
+  assert.equal(grouped.kpis.mappedRegistrations, 0);
+  assert.equal(grouped.kpis.groupRegistrations, 1);
+  assert.equal(grouped.kpis.unmappedRegistrations, 0);
+  assert.equal(grouped.groups.find(g => g.key === 'eu').count, 1);
 });
 
 test('Numeric country codes are padded independently of registration IDs', () => {

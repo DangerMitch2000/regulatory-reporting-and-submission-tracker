@@ -104,7 +104,7 @@ const countryAliasCases=[
   ['Congo (the Democratic Republic of the)/Democratic Republic of the Congo','180','Democratic Republic of the Congo'],['Congo (the Democratic Republic of the)/Democratic Republic of Congo','180','Democratic Republic of the Congo'],
   ['Russian Federation (the)/Russia','643','Russia'],['Northern Mariana Islands (the)','580','Northern Mariana Islands'],['Macedonia','807','North Macedonia']
 ];
-// Coverage stays country-only; Activity recognizes the first two as explicit groups.
+// First two labels are explicit groups in all views, never individual countries.
 const countryAliasUnplaced=['WHO (Multi-country)','EU Multicountry','Zanzibar','Congo','Korea','Congo (the Democratic Republic of the)/Democratic...','Atlantis','','Tokelau (NZ)'];
 const countryAliasActivityUnplaced=countryAliasUnplaced.slice(2);
 function countryAliasRows(){
@@ -136,7 +136,7 @@ async function countryAliasChecks(page){
     const note=panel.locator('[data-activity-unplaced-note]');assert.equal(await note.isVisible(),true);assert.match(await note.textContent(),/remain in activity totals/);assert.match(await note.textContent(),/unsupported country groups/);assert.doesNotMatch(await note.textContent(),/invalid/i);
     await panel.getByRole('button',{name:'CSV',exact:true}).click();csv=await page.evaluate(id=>coverageHarness.instances[id].exports.at(-1)[0],id);for(const raw of countryAliasActivityUnplaced.filter(Boolean))assert(csv.includes(raw),'Unplaced CSV retains raw source label '+raw);assert.doesNotMatch(csv,/WHO \(Multi-country\)|EU Multicountry/);
     await panel.locator('[data-activity-action="back-maps"]').click();assert.equal(Number(await panel.locator('[data-activity-headline="selected"]').getAttribute('data-count')),total,'Reviewing unmapped areas preserves the executive total');
-    console.log('PASS country aliases: exact source labels in Coverage/By site/overview/Activity, distinct joins, country filters, scoped CSV, unchanged totals and honest unplaced multi-country/ambiguous labels.');
+    console.log('PASS country aliases: exact source labels in Coverage/By site/overview/Activity, distinct joins, country filters, scoped CSV, unchanged totals and honest unsupported/ambiguous unplaced labels.');
   }finally{await page.evaluate(async id=>{const r=coverageHarness.instances[id];r.visual.destroy();await r.visual.queue;r.element.remove();},id);await page.setViewportSize({width:1280,height:900});}
 }
 module.exports={activityMapRows,SIX,activityMapChecks,activityMapTouchChecks,countryAliasCases,countryAliasUnplaced,countryAliasActivityUnplaced,countryAliasRows,countryAliasChecks,mapBounds,assertMapBounds};

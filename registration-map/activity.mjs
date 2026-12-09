@@ -1,4 +1,4 @@
-import { parseDate, names, SITE_DEFINITIONS, siteKeysForRow } from './logic.mjs';
+import { parseDate, names, SITE_DEFINITIONS, siteKeysForRow, COUNTRY_GROUPS, countryGroupKey } from './logic.mjs';
 
 const DAY = 86400000;
 const text = value => value == null ? '' : String(value).trim();
@@ -18,13 +18,6 @@ const cache = new WeakMap();
 const siteViewCache = new WeakMap();
 const identityFields = { submission: 'SubID', ro: 'ROID', registration: 'RegistrationID' };
 const terminalROStates = new Set(['approved', 'health authority approved', 'conditionally approved', 'withdrawn', 'canceled', 'cancelled', 'rejected', 'archived', 'inactive']);
-// These are explicit non-geographic source memberships, never country aliases or
-// evidence of national authorization. Preserve raw filter identities and labels.
-const ACTIVITY_GROUPS = Object.freeze([
-  { key: 'who', label: 'WHO', aliases: ['WHO', 'WHO (Multi-country)'] },
-  { key: 'eu', label: 'European Union', aliases: ['EU', 'European Union', 'European Union (EU - Multicountry)', 'EU Multicountry'] }
-]);
-const activityGroupsByLabel = new Map(ACTIVITY_GROUPS.flatMap(group => group.aliases.map(alias => [norm(alias), group.key])));
 
 function resolveDate(rows, field, mapped, asOf, actual = false, parsedDates = new Map()) {
   if (!mapped.has(field)) return { kind: 'unmapped', value: null, rawValues: [] };
@@ -74,7 +67,7 @@ function activityCountryResolver(countries, mapped) {
     const primary = mapped.has('Country') ? text(row.Country) : '';
     const fallback = mapped.has('RegistrationCountry') ? text(row.RegistrationCountry) : '';
     const raw = primary || fallback, matches = index.get(countryKey(raw));
-    const groupKey = activityGroupsByLabel.get(norm(raw)) || null;
+    const groupKey = countryGroupKey(raw);
     const known = !groupKey && matches?.size === 1 ? [...matches][0] : null;
     return { id: known || (raw ? 'raw:' + norm(raw) : 'unrecorded'), name: known ? byId.get(known).name : raw || 'Not recorded',
       raw, source: primary ? 'Country' : fallback ? 'RegistrationCountry' : '', mapped: !!known, groupKey };
@@ -269,7 +262,7 @@ export function deriveActivitySites(activityResult, { metric = 'approvals' } = {
   const definitions = [...SITE_DEFINITIONS,
     { key: 'other', label: 'Other', name: 'Other recorded sites', color: '#94a3b8' },
     { key: 'unassigned', label: 'Unassigned', name: 'No recorded site', color: '#64748b' }];
-  const makeGroups = enabled => new Map(ACTIVITY_GROUPS.map(({ key, label }) => [key,
+  const makeGroups = enabled => new Map(COUNTRY_GROUPS.map(({ key, label }) => [key,
     { key, label, available: enabled, count: enabled ? 0 : null, records: [], recordIds: [] }]));
   const makeBucket = definition => ({ ...definition, available: metricAvailable && siteMappingAvailable,
     count: metricAvailable && siteMappingAvailable ? 0 : null,

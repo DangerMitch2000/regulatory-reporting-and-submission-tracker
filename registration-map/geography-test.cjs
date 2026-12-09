@@ -113,10 +113,10 @@ console.log(`Geography checks passed: ${countries.length} features, ${pathPoints
   const rows=countryAliasRows(),total=countryAliasCases.length+countryAliasUnplaced.length,countryCount=new Set(countryAliasCases.map(([,id])=>id)).size;
   const model=source=>analyze(source,{countries,now:'2026-11-04',mappedFields:FIELD_NAMES});
   const analyzed=model(rows),coverage=derive(analyzed,{units:['ID']});
-  assert.equal(coverage.kpis.registrations,total,'Canonical-name joined duplicates do not inflate registrations');assert.equal(coverage.kpis.countries,countryCount);assert.equal(coverage.kpis.unmappedRegistrations,countryAliasUnplaced.length);
+  assert.equal(coverage.kpis.registrations,total,'Canonical-name joined duplicates do not inflate registrations');assert.equal(coverage.kpis.countries,countryCount);assert.equal(coverage.kpis.unmappedRegistrations,countryAliasActivityUnplaced.length);
   for(const [i,[,country]]of countryAliasCases.entries()){const record=analyzed.records.find(r=>r.id==='ALIAS-REG-'+(i+1));assert.equal(record.countryStatus,'mapped');assert.deepEqual(record.countryIds,[country],'Alias plus canonical spelling is one country, not a conflict');}
   assert.equal(derive(analyzed,{countries:['410']}).kpis.registrations,3,'Canonical country filters match all three Korean source spellings');
-  const siteViews=deriveSiteViews(analyzed,{units:['ID']});for(const key of ['ADK','AJG']){const result=siteViews.sites.find(s=>s.key===key).result;assert.equal(result.kpis.registrations,total);assert.equal(result.kpis.countries,countryCount);assert.equal(result.kpis.unmappedRegistrations,countryAliasUnplaced.length);}
+  const siteViews=deriveSiteViews(analyzed,{units:['ID']});for(const key of ['ADK','AJG']){const result=siteViews.sites.find(s=>s.key===key).result;assert.equal(result.kpis.registrations,total);assert.equal(result.kpis.countries,countryCount);assert.equal(result.kpis.unmappedRegistrations,countryAliasActivityUnplaced.length);}
   const activity=deriveActivity(analyzed,{units:['ID']},{year:2026});
   for(const metric of ['submissions','approvals','renewals','keySubmissions','keyApprovals']){
     assert.equal(activity.metrics[metric].count,total,metric+' overall achievements remain distinct and unchanged');
@@ -148,5 +148,7 @@ console.log(`Geography checks passed: ${countries.length} features, ${pathPoints
   const noSites=deriveActivitySites(groupActivity({},2026,unavailable(['Manufacturer','RegistrationManufacturingSite'])));assert.equal(group(noSites,'who').count,3);assert.equal(group(site(noSites,'ADK'),'who').count,null);
   const empty=deriveActivitySites(groupActivity({},2026,model([])));assert.equal(group(empty,'who').count,0);assert.equal(group(empty,'eu').count,0);assert.equal(group(empty,'who').available,true);assert.equal(JSON.stringify(groupRows),before,'Grouping preserves every original source row');
   console.log('PASS Activity groups: exact raw aliases, national/group overlap, all metrics, site evidence, Other/Unassigned, eligibility, raw filters and unavailable versus zero.');
-  console.log('PASS country aliases: exact source spellings, unchanged geometry/identities, shared Coverage/Activity/site resolution, deduplication, canonical filtering/conflicts and preserved unplaced groups.');
+  assert.equal(coverage.kpis.groupRegistrations,2);assert.equal(coverage.groups.find(g=>g.key==='who').count,1);assert.equal(coverage.groups.find(g=>g.key==='eu').count,1);
+  await require('./coverage-group-browser-checks.cjs').coverageGroupLogicChecks();
+  console.log('PASS country aliases: exact source spellings, unchanged geometry/identities, shared Coverage/Activity/site resolution, deduplication, canonical filtering/conflicts and preserved unsupported and ambiguous labels.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,3 +1,14 @@
+# Registration Coverage Map 1.5.0
+
+- Uses consistent clickable EU and WHO callouts in Coverage, By site, Site overview and Activity.
+- Replaces the fragmented dashed EU member borders with a solid boundary derived by dissolving shared borders. Country fills and national drilldowns remain intact.
+- Adds distinct EU/WHO registration groups to Coverage views, using the same filters and canonical country checks as their registration totals. Recognised groups leave Unplaced; conflicting source evidence still needs review.
+- Keeps geographic country counts separate from grouped records. Shared registrations and activities count once overall.
+- Remembers Country selections separately for Activity and Coverage so their different source-country rules do not leave stale filters when switching views.
+- Retains the existing visual identity and all 29 field roles. No remapping is required when upgrading from 1.4.0.
+
+Import **registration-coverage-map-1.5.0.0.pbiviz**, replacing the existing map.
+
 # Registration Coverage Map 1.4.0
 
 - Adds clickable EU and WHO activity counts inside each site map and overall. Sites with EU activity also outline the 27 EU member-country shapes; this grouped-activity guide leaves national fills and counts unchanged.
