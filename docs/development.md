@@ -28,7 +28,7 @@ For browser demos, serve the **repository root** over HTTP, then open the releva
 
 ## Publish a version
 
-Pushes run build/test jobs and upload workflow artifacts. Publishing a GitHub release is explicit: run the visual's workflow manually and enable **publish** only after updating its version, release notes and expected asset names. Leaving it disabled runs validation without changing tags or releases.
+Pushes run build/test jobs and upload workflow artifacts. Publishing a GitHub release is explicit: run the visual's workflow manually and enable **publish** only after updating its version, release notes and expected asset names. Leaving it disabled runs validation without changing tags or releases. The Tracker and Registration Map also support an explicit versioned publish marker in a main-branch commit; their workflows stage and verify all assets in a draft before publishing. For Tracker 1.19.0 the marker is `[publish tracker-v1.19.0]`.
 
 After a release succeeds, update its row in the root [Table of visuals](../README.md#table-of-visuals). Keep that table immediately beneath the README title, keep the root overview short, and put detailed changes in the visual's guide or release notes. Preserve existing release downloads and public demo URLs when moving files.
 

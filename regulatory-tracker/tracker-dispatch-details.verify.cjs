@@ -9,7 +9,7 @@ module.exports=async function(page,{outputDir}){
  });
  await page.waitForFunction(n=>window.__qualityRevision>n,revision);
  await page.locator('#host select[name=mode]').selectOption('Compare');
- const choose=async id=>{await page.locator('#host input[name=query]').fill(id);await page.locator('#host svg text').filter({hasText:new RegExp('^'+id+'$')}).click();await page.locator('#host #selected-details').evaluate(e=>e.open=true);await page.waitForFunction(id=>document.querySelector('#host #detail-title').textContent.includes(id),id);return page.locator('#host .dispatch-summary').innerText();};
+ const choose=async id=>{await page.locator('#host input[name=query]').fill(id);await page.locator('#host #chart svg text').filter({hasText:new RegExp('^'+id+'$')}).click();await page.locator('#host #selected-details').evaluate(e=>e.open=true);await page.waitForFunction(id=>document.querySelector('#host #detail-title').textContent.includes(id),id);return page.locator('#host .dispatch-summary').innerText();};
  let text=await choose('DETAIL-TARGET');assert.match(text,/calendar days past dispatch target/);assert.match(text,/Latest dispatch plan\s+15 Apr 2024/);assert.match(text,/Original dispatch plan\s+01 Mar 2024/);assert.match(text,/Preparation start: not recorded/);assert.ok(!text.includes('16 Apr 2024'),'Written calendar date, not offset-shifted date');
  text=await choose('DETAIL-CLOSED');assert.match(text,/Confirm dispatch record/);assert.ok(!text.includes('days past dispatch target'));
  text=await choose('DETAIL-FALSE');assert.match(text,/Not applicable — dispatch not required/);

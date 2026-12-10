@@ -6,7 +6,7 @@ module.exports=async function verifyDispatch(page,{outputDir}){
  const waitCount=n=>page.waitForFunction(n=>document.querySelector('#host #filter-status').textContent.includes(n+' submissions'),n);
  assert.equal(await page.locator('#host #dispatch-required').inputValue(),'all');
  await page.locator('#host select[name=mode]').selectOption('Compare');await page.locator('#host input[name=query]').fill('SUB-00003');
- await page.locator('#host svg .predictionApproval path').first().click();await page.locator('#host #selected-details').evaluate(e=>e.open=true);await page.locator('#host .prediction-date').waitFor();
+ await page.locator('#host #chart svg .predictionApproval path').first().click();await page.locator('#host #selected-details').evaluate(e=>e.open=true);await page.locator('#host .prediction-date').waitFor();
  const history=await page.locator('#host .prediction-card').last().innerText(),estimate=await page.locator('#host .prediction-date').innerText();
  await pick('false');await waitCount(1);assert.match(await page.locator('#host .dispatch-required-detail').innerText(),/False/);assert.equal(await page.locator('#host .prediction-date').innerText(),estimate);assert.equal(await page.locator('#host .prediction-card').last().innerText(),history,'Requirement filter keeps full delivered approval history');
  await require('./tracker-browser-helpers.cjs').resetFilters(page);await waitCount(60);
@@ -16,7 +16,7 @@ module.exports=async function verifyDispatch(page,{outputDir}){
   window.__dispatchSend(empty?[]:records,mapped);
  },{mapped,empty});await page.waitForFunction(previous=>window.__qualityRevision>previous,previous);};
  await send();await waitCount(5);await pick('false');await waitCount(1);
- await page.locator('#host svg text').filter({hasText:/^DISP-FALSE$/}).click();await page.locator('#host #selected-details').evaluate(e=>e.open=true);assert.match(await page.locator('#host .dispatch-required-detail').innerText(),/False/);
+ await page.locator('#host #chart svg text').filter({hasText:/^DISP-FALSE$/}).click();await page.locator('#host #selected-details').evaluate(e=>e.open=true);assert.match(await page.locator('#host .dispatch-required-detail').innerText(),/False/);
  await page.getByRole('button',{name:'Resize host',exact:true}).click();await send();assert.equal(await page.locator('#host #dispatch-required').inputValue(),'false');await waitCount(1);
  await page.locator('#host #quality-tab').click();await page.locator('#host #quality-table').filter({hasText:'DISP-FALSE'}).waitFor();
  assert.ok(!(await page.locator('#host #quality-table').innerText()).includes('Latest dispatch plan'),'No overdue dispatch prompt for explicit False');assert.match(await page.locator('#host #quality-detail').innerText(),/False — dispatch not required/);

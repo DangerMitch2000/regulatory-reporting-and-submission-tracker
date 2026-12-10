@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0 — 2026-12-10
+
+- Start on the 10-year viewport centred on today: five years back and five years forward without excluding records from other years.
+- Exclude canonical Inactive applications by default; keep an accessible synchronized Include inactive apps control. Preserve unknown/conflicting/unlinked records and explicit All selections.
+- Show related-record paths and state colours in Details without inventing missing links.
+- Align dark surfaces, accents and typography; retain Light, current field mappings and source date rules.
+
 ## 1.18.3 — Wallace Sans typography
 
 - Apply Wallace Sans across controls, Details, copy panels and timeline labels, with Wallace Sans Light for the main title.

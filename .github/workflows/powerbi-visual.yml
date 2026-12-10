@@ -15,6 +15,9 @@ on:
       - '.github/workflows/powerbi-visual.yml'
 permissions:
   contents: write
+concurrency:
+  group: regulatory-tracker-release
+  cancel-in-progress: false
 jobs:
   package:
     runs-on: ubuntu-24.04
@@ -23,6 +26,8 @@ jobs:
         working-directory: regulatory-tracker
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -41,6 +46,7 @@ jobs:
           node states-test.cjs
           node events-test.cjs
           node changes-test.cjs
+          node relationships-test.cjs
           node assessment-responses-test.cjs
           node performance-test.cjs
           node retained-records-test.cjs
@@ -86,12 +92,14 @@ jobs:
       - name: Prepare release files
         run: |
           mkdir -p release
-          cp powerbi-visual/dist/*.pbiviz release/regulatory-tracker-1.18.3.0.pbiviz
+          cp powerbi-visual/dist/*.pbiviz release/regulatory-tracker-1.19.0.0.pbiviz
           cp powerbi-visual/README.md release/POWER-BI-INSTALL.md
           cp RELEASE-NOTES.md release/RELEASE-NOTES.md
           cp powerbi-visual/verify/preparation-light.png release/preparation-light.png
           cp powerbi-visual/verify/changes-dark.png release/changes-dark.png
           cp powerbi-visual/verify/changes-light.png release/changes-light.png
+          cp powerbi-visual/verify/related-items-dark.png release/related-items-dark.png
+          cp powerbi-visual/verify/related-items-light.png release/related-items-light.png
           cp powerbi-visual/verify/states-dark.png release/states-dark.png
           cp powerbi-visual/verify/states-light.png release/states-light.png
           cp powerbi-visual/verify/preparation-dark.png release/preparation-dark.png
@@ -116,48 +124,118 @@ jobs:
           cp powerbi-visual/verify/approval-benchmark.png release/approval-benchmark.png
           cp powerbi-visual/verify/planned-submission-forecast.png release/planned-submission-forecast.png
           cp powerbi-visual/verify/submission-date-filter.png release/submission-date-filter.png
-          tar --exclude=node_modules --exclude=.tmp --exclude=dist --exclude=verify --exclude=release -czf release/regulatory-timeline-powerbi-source.tar.gz -C .. regulatory-tracker shared docs README.md .github/workflows/powerbi-visual.yml
+          tar --exclude=node_modules --exclude=.test-artifacts --exclude=.tmp --exclude=dist --exclude=verify --exclude=release -czf release/regulatory-timeline-powerbi-source.tar.gz -C .. regulatory-tracker shared docs README.md .github/workflows/powerbi-visual.yml
           cd release && sha256sum * > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: regulatory-timeline-powerbi
           path: regulatory-tracker/release/
-      - name: Publish preview package
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+      - name: Stage all assets in a draft, then publish the preview
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.publish) ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+           contains(github.event.head_commit.message, '[publish tracker-v1.19.0]'))
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v1.19.0
         run: |
           set -euo pipefail
-          tag=v1.18.3
+          # Retry transient GitHub failures. Draft discovery uses the complete
+          # releases list: the release-by-tag REST endpoint excludes drafts.
+          retry_gh() {
+            local attempt status output errors
+            output=$(mktemp)
+            errors=$(mktemp)
+            for attempt in 1 2 3 4 5; do
+              if gh "$@" >"$output" 2>"$errors"; then
+                cat "$output"
+                cat "$errors" >&2
+                rm -f "$output" "$errors"
+                return 0
+              else
+                status=$?
+              fi
+              if ! grep -Eiq 'HTTP 5[0-9][0-9]|status code: 5[0-9][0-9]|timeout|timed out|connection reset|unexpected EOF' "$errors" || [ "$attempt" = 5 ]; then
+                cat "$output"
+                cat "$errors" >&2
+                rm -f "$output" "$errors"
+                return "$status"
+              fi
+              cat "$errors" >&2
+              sleep "$((attempt * 5))"
+            done
+          }
+
+          tag="$RELEASE_TAG"
           remote_tag=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
           if [ -n "$remote_tag" ]; then
             git fetch --no-tags origin "refs/tags/$tag"
             tag_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
             if [ "$tag_commit" != "$GITHUB_SHA" ]; then
-              echo "Refusing to move $tag: it points to $tag_commit, not $GITHUB_SHA." >&2
-              exit 1
+              # A workflow-only repair may finish this unchanged version. The
+              # existing tag must be an ancestor and its actual map sources
+              # must match; only this copied workflow source is excluded.
+              if ! git merge-base --is-ancestor "$tag_commit" "$GITHUB_SHA"; then
+                echo "Refusing to reuse $tag: $tag_commit is not an ancestor of $GITHUB_SHA." >&2
+                exit 1
+              fi
+              if ! git diff --quiet "$tag_commit" "$GITHUB_SHA" -- ':(top)regulatory-tracker' ':(top)shared'; then
+                echo "Regulatory Tracker sources changed after $tag. Use a new version; the existing tag will not move." >&2
+                exit 1
+              fi
+              echo "Reusing immutable $tag at $tag_commit; regulatory-tracker sources match $GITHUB_SHA."
             fi
           else
+            tag_commit="$GITHUB_SHA"
             git tag "$tag" "$GITHUB_SHA"
             git push origin "refs/tags/$tag"
           fi
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --verify-tag --prerelease --title "Regulatory Tracker 1.18.3" --notes-file RELEASE-NOTES.md
-          fi
-          existing_assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
-          asset_check=$(mktemp -d)
-          trap 'rm -rf "$asset_check"' EXIT
-          for file in release/*; do
-            asset=$(basename "$file")
-            if printf '%s\n' "$existing_assets" | grep -Fxq "$asset"; then
-              gh release download "$tag" --pattern "$asset" --dir "$asset_check"
-              if ! cmp -s "$file" "$asset_check/$asset"; then
-                echo "Refusing to replace published asset $asset. Use a new version for changed files." >&2
+
+          find_release() {
+            retry_gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases-list.json || return $?
+            node -e 'const pages=require("./releases-list.json"),matches=pages.flat().filter(r=>r.tag_name===process.env.RELEASE_TAG);if(matches.length>1)throw Error("Multiple releases have this exact tag; refusing ambiguous changes.");if(matches.length){const r=matches[0];if(!r.draft)throw Error("This version is already public. Bump the version; published releases will not be modified.");if(!Number.isSafeInteger(r.id)||r.id<=0)throw Error("Invalid release ID");process.stdout.write(String(r.id));}'
+          }
+          release_id=$(find_release)
+          if [ -z "$release_id" ]; then
+            # If GitHub accepted creation but lost the response, rediscover the
+            # existing draft before treating a retry's duplicate error as failure.
+            if ! retry_gh release create "$tag" --verify-tag --target "$tag_commit" --draft --prerelease --title 'Regulatory Tracker 1.19.0' --notes-file RELEASE-NOTES.md; then
+              release_id=$(find_release)
+              if [ -z "$release_id" ]; then
+                echo "Draft creation failed and the complete release list contains no matching draft." >&2
                 exit 1
               fi
-            else
-              gh release upload "$tag" "$file"
             fi
+            # GitHub's release list can briefly lag successful draft creation.
+            # Retry read-only discovery while retaining the identity/public checks.
+            for discovery_attempt in 1 2 3 4 5; do
+              release_id=$(find_release)
+              if [ -n "$release_id" ]; then break; fi
+              sleep "$((discovery_attempt * 2))"
+            done
+            if [ -z "$release_id" ]; then
+              echo "The created draft could not be rediscovered; refusing asset changes." >&2
+              exit 1
+            fi
+          fi
+
+          assert_draft() {
+            retry_gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" > release-state.json || return $?
+            RELEASE_ID="$release_id" RELEASE_COMMIT="$tag_commit" node -e 'const r=require("./release-state.json");if(r.id!==Number(process.env.RELEASE_ID)||r.tag_name!==process.env.RELEASE_TAG||!r.draft)throw Error("Release identity changed or became public; refusing to modify it.");if(r.target_commitish!==process.env.RELEASE_COMMIT)throw Error("Draft target differs from the immutable release tag commit.");'
+          }
+          # gh release upload/download resolve drafts through the CLI's GraphQL
+          # fallback. Guard each mutation with the stable numeric REST release ID.
+          for file in release/*; do
+            assert_draft
+            retry_gh release upload "$tag" "$file" --clobber
           done
-
-
+          # Verify every staged asset byte-for-byte before exposing the preview.
+          check_dir=$(mktemp -d)
+          retry_gh release download "$tag" --dir "$check_dir" --clobber
+          CHECK_DIR="$check_dir" node -e 'const fs=require("node:fs"),expected=fs.readdirSync("release").sort(),actual=fs.readdirSync(process.env.CHECK_DIR).sort();if(JSON.stringify(expected)!==JSON.stringify(actual))throw Error("Draft asset names differ from the verified release files.");'
+          for file in release/*; do
+            cmp "$file" "$check_dir/$(basename "$file")"
+          done
+          assert_draft
+          retry_gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false -F prerelease=true -f make_latest=false > published-release.json
+          RELEASE_ID="$release_id" node -e 'const r=require("./published-release.json");if(r.id!==Number(process.env.RELEASE_ID)||r.tag_name!==process.env.RELEASE_TAG||r.draft||!r.prerelease)throw Error("Published preview verification failed.");'

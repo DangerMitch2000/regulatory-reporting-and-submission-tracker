@@ -6,6 +6,8 @@
  const norm=x=>x==null?'':String(x).trim(),el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
  const presentation=window.regulatoryPresentation;let presentationIndex=new Map();
  const registrations=window.regulatoryRegistrations;let registrationAnalysis=null,catalogIndex=new Map(),orphanCatalogRows=new Map();
+ const relationships=window.regulatoryRelationships,relatedDiagram=window.regulatoryRelatedDiagram;
+ let relationshipHost=null,relationshipView=null,relationshipCache=null;
  let eventSource=[],relatedIndex=null,sourceRevision=0,hierarchyCache=null; const changes=window.regulatoryChanges;
  let view,rows,queue=Promise.resolve(),detailQuery='',detailPage=0,selectedKey='',timer;const filterBoxes=[];let predictionAnalysis;let predictionFieldsMissing=[];const predictions=window.regulatoryPredictions;
  const quality=window.regulatoryQuality; const qualityUI=window.regulatoryQualityUI; const exportWorklist=window.regulatoryExportWorklist; let qualityMappedFields=null,qualityAnalysis,qualityPanel;
@@ -22,7 +24,7 @@
  const duration=x=>x==null?'Not recorded / withheld':Math.round(x)+' days';
  document.body.dataset.theme='dark';
  try{
-  const [spec,data]=window.__demoBundle?[window.__demoBundle.spec,window.__demoBundle.rows]:await Promise.all(['timeline.json','sample.json'].map(async url=>{const r=await fetch(url+'?v=1.18.3');if(!r.ok)throw Error('Unable to load '+url);return r.json();}));rows=data;reconcileBusinessUnit();preparePredictions();prepareQuality();qualityPanel=qualityUI.mount($('quality-view'),{exportWorklist});
+  const [spec,data]=window.__demoBundle?[window.__demoBundle.spec,window.__demoBundle.rows]:await Promise.all(['timeline.json','sample.json'].map(async url=>{const r=await fetch(url+'?v=1.19.0');if(!r.ok)throw Error('Unable to load '+url);return r.json();}));rows=data;reconcileBusinessUnit();preparePredictions();prepareQuality();qualityPanel=qualityUI.mount($('quality-view'),{exportWorklist});
   for(const {key,label} of dispatchRequired.options){const option=el('option',label);option.value=key;$('dispatch-required').append(option);}$('dispatch-required').value='all';$('dispatch-required').onchange=()=>filter();
   const showQuality=enabled=>{$('quality-view').hidden=!enabled;$('timeline-view').hidden=enabled;$('bindings').hidden=enabled;requestLayout();$('timeline-tab').setAttribute('aria-pressed',String(!enabled));$('quality-tab').setAttribute('aria-pressed',String(enabled));$('tooltip').hidden=true;};
   $('quality-tab').onclick=()=>showQuality(true);$('timeline-tab').onclick=()=>showQuality(false);
@@ -33,19 +35,25 @@
    const tip=$('tooltip');if(value==null){tip.hidden=true;return;}tip.replaceChildren();for(const [k,v]of Object.entries(typeof value==='object'?value:{Details:value})){tip.append(el('strong',k+': '),el('span',String(v)),el('br'));}tip.hidden=false;tip.style.left=Math.max(6,Math.min(event.clientX+12,innerWidth-330))+'px';tip.style.top=Math.max(6,Math.min(event.clientY+12,innerHeight-160))+'px';
   });
   const stateLegend=$('state-legend');
-  const stateConfig=window.regulatoryStates,stateExcluded=Object.fromEntries(Object.keys(stateConfig.catalogs).map(f=>[f,new Set()]));let stateAnalysis,stateSignature='',stateSource=null,stateOptions;
+  const stateConfig=window.regulatoryStates,stateExcluded=Object.fromEntries(Object.keys(stateConfig.catalogs).map(f=>[f,new Set(f==='AppStatus'?['inactive']:[])]));let stateAnalysis,stateSignature='',stateSource=null,stateOptions,refreshApplicationStateUI=()=>{};
+  const includeInactiveApplications=$('include-inactive-applications');
+  const syncInactiveApplications=()=>{if(includeInactiveApplications)includeInactiveApplications.checked=!stateExcluded.AppStatus.has('inactive');};
+  if(includeInactiveApplications)includeInactiveApplications.onchange=()=>{includeInactiveApplications.checked?stateExcluded.AppStatus.delete('inactive'):stateExcluded.AppStatus.add('inactive');refreshApplicationStateUI();filter();};
+  syncInactiveApplications();
   function refreshStateFilters(){
+   syncInactiveApplications();
    if(stateSource!==rows){stateSource=rows;stateAnalysis=stateConfig.analyze(rows);stateOptions=Object.fromEntries(Object.entries(stateConfig.catalogs).map(([f,values])=>{const labels=new Map(values.map(v=>[stateConfig.normalize(v),v]));for(const r of rows)if(norm(r[f]))labels.set(stateConfig.normalize(r[f]),labels.get(stateConfig.normalize(r[f]))||norm(r[f]));for(const value of stateAnalysis[f].values())if(!labels.has(value))labels.set(value,value==='not recorded'?'Not recorded':value==='conflicting values'?'Conflicting values':value);return [f,[...labels].sort((a,b)=>a[1].localeCompare(b[1]))];}));}
    const options=stateOptions;
    const signature=JSON.stringify(options);if(signature===stateSignature)return;stateSignature=signature;stateLegend.replaceChildren();
    for(const [field,values]of Object.entries(options)){
     const box=el('details',undefined,'state-filter'),summary=el('summary'),panel=el('div',undefined,'state-options'),actions=el('div',undefined,'filter-actions'),all=el('button','Select all'),none=el('button','Clear');box.dataset.field=field;actions.append(all,none);panel.append(actions);box.append(summary,panel);stateLegend.append(box);
-    const update=()=>{const count=values.filter(([k])=>!stateExcluded[field].has(k)).length;summary.textContent=stateConfig.labels[field]+' · '+(count===values.length?'All':count+' selected');};
+    const update=()=>{const count=values.filter(([k])=>!stateExcluded[field].has(k)).length;summary.textContent=stateConfig.labels[field]+' · '+(count===values.length?'All':count+' selected');if(field==='AppStatus')syncInactiveApplications();};
     for(const [key,label]of values){const wrap=el('label',undefined,'option'),cb=el('input'),sw=el('span',undefined,'state-swatch'),c=stateConfig.colour(key);cb.type='checkbox';cb.value=key;cb.checked=!stateExcluded[field].has(key);sw.dataset.stateColour=c;sw.style.background=(document.body.dataset.theme==='light'?stateConfig.light:stateConfig.dark)[c]||c;wrap.append(cb,sw,el('span',label));panel.append(wrap);cb.onchange=()=>{cb.checked?stateExcluded[field].delete(key):stateExcluded[field].add(key);update();filter();};}
+    if(field==='AppStatus')refreshApplicationStateUI=()=>{panel.querySelectorAll('input').forEach(cb=>cb.checked=!stateExcluded.AppStatus.has(cb.value));update();};
     all.onclick=()=>{stateExcluded[field].clear();panel.querySelectorAll('input').forEach(cb=>cb.checked=true);update();filter();};none.onclick=()=>{values.forEach(([key])=>stateExcluded[field].add(key));panel.querySelectorAll('input').forEach(cb=>cb.checked=false);update();filter();};box.ontoggle=()=>{if(box.open)for(const other of stateLegend.querySelectorAll('details'))if(other!==box)other.open=false;};update();
    }
   }
-  $('theme-select').onchange=()=>{const mode=$('theme-select').value==='light'?'light':'dark';run(async()=>{document.body.dataset.theme=mode;view.signal('themeMode',mode);await view.runAsync();const colours=view.signal('themeStateColors');for(const sw of stateLegend.querySelectorAll('.state-swatch'))sw.style.background=colours[sw.dataset.stateColour]||sw.dataset.stateColour;const badge=$('detail-body').querySelector('.state-badge'),row=view.data('selectedRow')[0];if(badge&&row)badge.style.color=colours[row.StateColor]||row.StateColor;const title=$('detail-body').querySelector('h2');if(title&&row)title.style.color=colours[row.StateColor]||row.StateColor;});};
+  $('theme-select').onchange=()=>{const mode=$('theme-select').value==='light'?'light':'dark';run(async()=>{document.body.dataset.theme=mode;view.signal('themeMode',mode);await view.runAsync();const colours=view.signal('themeStateColors');for(const sw of stateLegend.querySelectorAll('.state-swatch'))sw.style.background=colours[sw.dataset.stateColour]||sw.dataset.stateColour;const badge=$('detail-body').querySelector('.state-badge'),row=view.data('selectedRow')[0];if(badge&&row)badge.style.color=colours[row.StateColor]||row.StateColor;const title=$('detail-body').querySelector('h2');if(title&&row)title.style.color=colours[row.StateColor]||row.StateColor;if(relationshipView&&relationshipCache)relationshipView.update(relationshipCache.graph,{...relationshipCache.options,theme:mode});});};
   const labelFor=kind=>kind==='site'?'Legal manufacturer site':kind==='businessUnit'?'Business Unit':kind[0].toUpperCase()+kind.slice(1);
   const selectionLabel=kind=>selected[kind].size?(kind==='businessUnit'&&selected[kind].size===1?([...selected[kind]][0]||'(Missing)')+' (1 selected)':selected[kind].size+' selected'):'All';
   for(const [kind,field]of Object.entries(fields)){
@@ -68,7 +76,7 @@
   dateBox.ontoggle=()=>{if(dateBox.open)for(const other of $('filters').querySelectorAll('details'))if(other!==dateBox)other.open=false;};
   $('submission-period').onchange=()=>{updateDateControl();filter();};for(const id of ['submission-from','submission-to'])$(id).onchange=()=>{const input=$(id),parsed=dateFormat.parse(input.value);if(parsed!==null&&Number.isFinite(parsed))input.value=date(parsed);updateDateControl();filter();};
   $('clear-submission-period').onclick=()=>{dateBox.reset();filter();};
-  $('reset-filters').onclick=()=>{qualityPanel.reset();$('dispatch-required').value='all';for(const set of Object.values(stateExcluded))set.clear();stateSignature='';for(const box of $('filters').querySelectorAll('details'))box.reset();filterBoxes.forEach(f=>f.refresh());run(async()=>{view.signal('query','');await view.runAsync();});filter();};
+  $('reset-filters').onclick=()=>{qualityPanel.reset();$('dispatch-required').value='all';for(const set of Object.values(stateExcluded))set.clear();syncInactiveApplications();stateSignature='';for(const box of $('filters').querySelectorAll('details'))box.reset();filterBoxes.forEach(f=>f.refresh());run(async()=>{view.signal('query','');await view.runAsync();});filter();};
   const resize=new ResizeObserver(entries=>{const {width,height}=entries[0].contentRect;run(()=>{const next={width:Math.max(720,width),height:Math.max(280,height)},previous=view.signal('denebContainer');if(previous.width!==next.width||previous.height!==next.height)return view.signal('denebContainer',next).runAsync();});});resize.observe(chart);
   let pan=null,panFrame=null,panTarget=null,ignorePanClick=false;
   const panDown=e=>{const rect=chart.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;if(e.button!==0||x<=view.signal('left')||x>=view.signal('width')-22||y<view.signal('top')||y>=view.signal('viewBottom')||e.target.closest('.parentBar,.milestone,.connector,.predictionRange,.predictionApproval,.preparationRange,.preparationLabel,.surveyRange,.pin,.parentBarContinuation,.preparationRangeContinuation,.predictionRangeContinuation,.connectorContinuation,.surveyRangeContinuation,.registrationBar,.registrationBarContinuation,.registrationLabel,.registrationMeta,.externalLink,.columnHandle'))return;pan={x:e.clientX,lo:view.signal('xlo'),hi:view.signal('xhi'),width:Math.max(1,view.signal('width')-view.signal('left')),moved:false};chart.setPointerCapture(e.pointerId);};
@@ -88,7 +96,7 @@
   // The separate browser details list has full native caret, paste and selection behaviour.
   $('list-search').oninput=e=>{detailQuery=e.target.value;detailPage=0;renderDetails();};
   $('list-prev').onclick=()=>{detailPage=Math.max(0,detailPage-1);renderDetails();};$('list-next').onclick=()=>{detailPage++;renderDetails();};
-  $('copy-details').onclick=async()=>{const row=view.data('selectedRow')[0];if(!row)return;const text=copyBodyText($('detail-body'))+'\n\nFull products\n'+row.ProductInfo.members.map(x=>x.label).join('\n')+'\n\nFull countries\n'+row.CountryInfo.members.map(x=>x.label).join('\n')+'\n\nFull legal manufacturers\n'+row.ManufacturerInfo.members.map(x=>x.label).join('\n')+'\n\nFull catalog associations\nProduct\tCatalog number\tRegistration ID\tRegistration country\tSubmission country\n'+catalogsFor(row).flatMap(g=>g.codes.map(code=>[g.product,code,g.registrationID,g.registrationCountry,g.country].join('\t'))).join('\n');await copy(text,$('copy-status'));};
+  $('copy-details').onclick=async()=>{const row=view.data('selectedRow')[0];if(!row)return;const text=copyBodyText($('detail-body'))+relatedGraphText()+'\n\nFull products\n'+row.ProductInfo.members.map(x=>x.label).join('\n')+'\n\nFull countries\n'+row.CountryInfo.members.map(x=>x.label).join('\n')+'\n\nFull legal manufacturers\n'+row.ManufacturerInfo.members.map(x=>x.label).join('\n')+'\n\nFull catalog associations\nProduct\tCatalog number\tRegistration ID\tRegistration country\tSubmission country\n'+catalogsFor(row).flatMap(g=>g.codes.map(code=>[g.product,code,g.registrationID,g.registrationCountry,g.country].join('\t'))).join('\n');await copy(text,$('copy-status'));};
   $('copy-id').onclick=async()=>{const row=view.data('selectedRow')[0];if(row)await copy(recordID(row),$('copy-status'));};
   $('clear-pins').onclick=()=>run(async()=>{view.change('pinned',vega.changeset().remove(()=>true));await view.runAsync();updateStatus();});
   detail.ontoggle=()=>{document.body.classList.toggle('details-expanded',detail.open);requestLayout();};
@@ -96,7 +104,7 @@
   let layoutFrame=null;const requestLayout=()=>{if(layoutFrame===null)layoutFrame=requestAnimationFrame(()=>{layoutFrame=null;updateLayout();});};
   const layoutObserver=new ResizeObserver(requestLayout);for(const node of [$('tracker-main'),$('tracker-toolbar'),detail,$('tracker-main').querySelector('footer')].filter(Boolean))layoutObserver.observe(node);window.addEventListener('resize',requestLayout);
   function updateLayout(){const main=$('tracker-main'),host=parseFloat(document.body.style.getPropertyValue('--host-height'))||innerHeight,width=main.clientWidth;document.body.style.setProperty('--ui-font',Math.max(14,Math.min(16,14+(width-900)/500))+'px');const used=chart.getBoundingClientRect().top-document.body.getBoundingClientRect().top+detail.getBoundingClientRect().height+(main.querySelector('footer')?.getBoundingClientRect().height||0)+35;const height=Math.max(280,Math.floor(host-used));if(document.body.style.getPropertyValue('--chart-height')!==height+'px')document.body.style.setProperty('--chart-height',height+'px');}
-  function disposeLayout(){layoutObserver.disconnect();if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);window.removeEventListener('resize',requestLayout);}
+  function disposeLayout(){layoutObserver.disconnect();if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);window.removeEventListener('resize',requestLayout);relationshipView?.destroy();relationshipView=null;relationshipHost?.remove();relationshipHost=null;relationshipCache=null;}
   updateLayout();
   await filter();$('bindings').append($('clear-pins'));updateControls();
   // POWERBI_MOUNT_READY
@@ -152,6 +160,49 @@
 
   function recordID(row){return row.registrationContainer?'Registrations without linked submission':row.level===3?row.RegistrationID:row.level===-2?(row.ChangeID||'Other regulatory events'):row.level===-1?row.EventName:row.level===2?row.SubID:row.level===1?(row.ROID||'RO not recorded'):(row.AppID||'Application not recorded');}
   function relatedRecords(row){return row.level===3?row.RegistrationInfo?.source||[]:row.registrationContainer?registrationAnalysis?.records.flatMap(r=>r.RegistrationInfo.source)||[]:changes.related(row,relatedIndex||eventSource);}
+  function relatedGraphRows(row){
+   // Registration Details retain full evidence, but graph membership must remain
+   // within the displayed source rows and the selected event/change branch.
+   if(row.registrationContainer)return [...new Set((orphanCatalogRows.get(row.key)||[]).flatMap(record=>record.RegistrationInfo?.displaySource||[]))];
+   if(row.level===3){const source=row.RegistrationInfo?.displaySource||[];return row.registrationUnlinked?source:changes.related({...row,level:2},source);}
+   return changes.related(row,relatedIndex||eventSource);
+  }
+  function relatedTargetContext(source){
+   const current=view.data('displayRows'),currentKeys=new Set(current.map(record=>record.key)),byNode=new Map(),seen=new Set();
+   const kindsByLevel=new Map(relationships.KINDS.map(kind=>[kind.level,kind]));
+   for(const record of [...current,...(hierarchyCache?.all||[])]){
+    const kind=kindsByLevel.get(record.level);if(!kind||record.registrationContainer||seen.has(record.key)||!norm(record[kind.field]))continue;seen.add(record.key);
+    const key=relationships.graphKey(kind.kind,record[kind.field]);if(!byNode.has(key))byNode.set(key,[]);byNode.get(key).push(record);
+   }
+   return {currentKeys,byNode,sourceIndex:changes.index(source,[])};
+  }
+  function relatedTarget(node,source,selected,context=relatedTargetContext(source)){
+   const candidates=(context.byNode.get(node.key)||[]).filter(record=>node.kind==='registration'||changes.related(record,context.sourceIndex).length);
+   const score=record=>(context.currentKeys.has(record.key)?8:0)+(selected.EventName&&record.EventName===selected.EventName?4:0)+(selected.ChangeID&&record.ChangeID===selected.ChangeID?2:0)+(selected.AppID&&record.AppID===selected.AppID?1:0);
+   candidates.sort((a,b)=>score(b)-score(a));const target=candidates[0];if(!target)return null;
+   return {key:target.key,groupBy:target.registrationGroup||(target.changeKey?'Change initiation':target.eventKey?'Regulatory event':'Application')};
+  }
+  function openRelatedDetails(node){run(async()=>{
+   const row=view.data('selectedRow')[0];if(!row||!relationshipCache?.graph.byKey.has(node.key))return;
+   const target=relatedTarget(node,relatedGraphRows(row),row);if(!target)return;
+   if(!view.data('displayRows').some(record=>record.key===target.key)){view.signal('mode','Hierarchy').signal('groupBy',target.groupBy);await view.runAsync();}
+   if(!view.data('displayRows').some(record=>record.key===target.key))return;
+   view.signal('selectedKey',target.key);await view.runAsync();detail.open=true;renderDetails();
+  });}
+  function relatedGraphText(){return relationshipCache?'\n\nAll related record IDs\n'+relationshipCache.graph.columns.map(column=>column.label+': '+(column.nodes.map(node=>node.id).join(' · ')||'Not recorded')).join('\n'):'';}
+  function renderRelatedDiagram(body,row){
+   if(!relationships||!relatedDiagram)return;
+   if(!relationshipHost){relationshipHost=el('div',undefined,'tracker-related-host');relationshipView=relatedDiagram.mount(relationshipHost,{onOpenDetails:openRelatedDetails,onOpenSource:node=>openRecordURL(node.url)});}
+   body.append(relationshipHost);
+   const signature=sourceRevision+'|'+view.signal('query')+'|'+row.key;
+   if(relationshipCache?.signature!==signature){
+    const source=relatedGraphRows(row),graph=relationships.buildGraph(source,{evidence:relationships.analyzeEvidence(rows),stateConfig,resolveURL:presentation.resolveURL,isChangeLinked:changes.linked}),targets=relatedTargetContext(source);
+    for(const node of graph.nodes)node.canOpenDetails=!!relatedTarget(node,source,row,targets);
+    const own=!row.registrationContainer&&relationships.KINDS.find(kind=>kind.level===row.level),selected=own&&norm(row[own.field])?relationships.graphKey(own.kind,row[own.field]):'';
+    relationshipCache={signature,graph,options:{selectedKey:selected,scopeKey:signature}};
+   }
+   relationshipView.update(relationshipCache.graph,{...relationshipCache.options,theme:document.body.dataset.theme||'dark'});
+  }
   function catalogsFor(row){if(!catalogIndex.has(row.key)){const groups=row.level===3?row.CatalogGroups||[]:row.registrationContainer?(orphanCatalogRows.get(row.key)||[]).flatMap(r=>r.CatalogGroups||[]):registrations.catalogGroups(changes.related(row,relatedIndex));catalogIndex.set(row.key,groups);}return catalogIndex.get(row.key);}
   function catalogEntries(row){const q=detailQuery.trim().toLowerCase();return catalogsFor(row).flatMap(g=>g.codes.map(code=>({...g,code}))).filter(g=>[g.product,g.code,g.country,g.registrationCountry,g.registrationID].join(' ').toLowerCase().includes(q));}
   function renderCatalogs(body,row){
@@ -179,10 +230,11 @@
    const row=view.data('selectedRow')[0],body=$('detail-body'),lists=$('member-lists');body.replaceChildren();lists.replaceChildren();
    if(selectedKey!==view.signal('selectedKey')){selectedKey=view.signal('selectedKey');detailQuery='';$('list-search').value='';detailPage=0;detail.querySelector('.detail-content').scrollTop=0;}
    $('open-record').hidden=true;$('record-link-message').hidden=true;$('copy-id').disabled=!row;$('copy-details').disabled=!row;
-   if(!row){$('detail-title').textContent=selectedKey?'Details · selection outside current filters':'Details · select a record name or bar';body.append(el('p','Select a record name or bar for Details. Click a parent bar or use plus/minus to expand or collapse children.'));$('detail-tools').hidden=true;return;}
+   if(!row){relationshipCache=null;$('detail-title').textContent=selectedKey?'Details · selection outside current filters':'Details · select a record name or bar';body.append(el('p','Select a record name or bar for Details. Click a parent bar or use plus/minus to expand or collapse children.'));$('detail-tools').hidden=true;return;}
    $('detail-tools').hidden=false;const id=recordID(row),extra=presentationIndex.get(row.key);$('open-record').hidden=!extra?.RecordURL;if(extra?.RecordURLIssue&&extra.RecordURLIssue!=='Source URL not recorded.'){$('record-link-message').textContent=extra.RecordURLIssue;$('record-link-message').hidden=false;}
    $('detail-title').textContent='Details · '+id+' · '+row.State;
    const heading=el('h2',id),badge=el('span',row.State,'state-badge');badge.style.color=view.signal('themeStateColors')[row.StateColor]||row.StateColor;heading.style.color=view.signal('themeStateColors')[row.StateColor]||row.StateColor;heading.append(badge);body.append(heading);
+   renderRelatedDiagram(body,row);
    if(row.level===3||row.registrationContainer)renderRegistrationDetails(body,row);
    if(!row.registrationContainer)renderChangeDetails(body,row);
    if(row.level===-1){body.append(el('p',row.AppCount+' applications · '+row.ROCount+' ROs · '+row.n+' distinct submissions'),el('p','Planned start: '+row.EventStartLabel),el('p','Planned completion: '+row.EventEndLabel),el('p',row.EventPlanNote));}
@@ -210,7 +262,7 @@
  const rs=relatedRecords(row),section=el('section',undefined,'change-details');section.append(el('h3','Change initiation & linked records'));
  const unique=f=>[...new Set(rs.filter(r=>row.level!==-2||!row.ChangeID||!['EventName','AppID','ROID','SubID'].includes(f)||changes.linked(r)).map(r=>norm(r[f])).filter(Boolean))];
  const dateValues=(records,f)=>[...new Set(records.map(r=>r[f]).filter(value=>value!==null&&value!==undefined&&String(value).trim()!=='').map(value=>dateFormat.recorded(value)))];
- const links=el('div',undefined,'change-links');for(const [label,f]of [['Change IDs','ChangeID'],['Events','EventName'],['Applications','AppID'],['ROs','ROID'],['Submissions','SubID'],['Registrations','RegistrationID']])links.append(el('p',label+': '+(unique(f).join(' · ')||'Not recorded')));section.append(links);
+ if(!relationships||!relatedDiagram){const links=el('div',undefined,'change-links');for(const [label,f]of [['Change IDs','ChangeID'],['Events','EventName'],['Applications','AppID'],['ROs','ROID'],['Submissions','SubID'],['Registrations','RegistrationID']])links.append(el('p',label+': '+(unique(f).join(' · ')||'Not recorded')));section.append(links);}
  if(row.level===0||row.level===1){section.append(el('p','Created: '+(dateValues(rs,row.level===0?'AppCreated':'ROCreated').join(' / ')||'Not recorded')),el('p','Child timeline span: '+date(row.start)+' – '+date(row.end)));}
  const ids=unique('ChangeID');
  for(const id of ids){const evidence=rs.filter(r=>norm(r.ChangeID)===id),dl=el('dl');dl.append(el('dt','Change ID'),el('dd',id));for(const [label,f]of [['Project ID','ChangeProjectID'],['QMS reference','ChangeQMS'],['Status','ChangeStatus'],['Created','ChangeCreated'],['Planned implementation','ChangePlannedImplementation'],['Response due','ChangeResponseDue'],['Response count','ChangeResponseCount']]){const display=['ChangeCreated','ChangePlannedImplementation','ChangeResponseDue'].includes(f)?dateValues(evidence,f):[...new Set(evidence.map(r=>norm(r[f])).filter(Boolean))];dl.append(el('dt',label),el('dd',display.join(' / ')||'Not recorded'));}section.append(dl);}

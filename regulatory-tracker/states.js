@@ -12,7 +12,11 @@
  function readable(h,background,light){let a=rgb(h);for(let i=0;i<70;i++){const l=luminance(hex(a)),b=luminance(background);if((Math.max(l,b)+.05)/(Math.min(l,b)+.05)>=4.6)return hex(a);a=a.map(n=>light?n*.95:n+(255-n)*.05);}return hex(a);}
  const dark=Object.fromEntries(Object.values(colours).map(c=>[c,readable(c,'#344460',false)])),light=Object.fromEntries(Object.values(colours).map(c=>[c,readable(c,'#dceaff',true)]));
  function entity(row,field){return field==='RegistrationState'?JSON.stringify([text(row.RegistrationID)]):field==='ChangeStatus'?JSON.stringify([text(row.ChangeID)]):field==='AppStatus'?JSON.stringify([text(row.AppID)]):field==='ROStatus'?JSON.stringify([text(row.AppID),text(row.ROID)]):field==='SubStatus'?JSON.stringify([text(row.SubID)]):JSON.stringify([text(row.EventName)]);}
- function analyze(rows){const result={};for(const field of Object.keys(catalogs)){const groups=new Map();for(const r of rows){const k=entity(r,field);if(!groups.has(k))groups.set(k,new Set());if(text(r[field]))groups.get(k).add(normalize(r[field]));}result[field]=new Map([...groups].map(([k,v])=>[k,v.size>1?'conflicting values':v.values().next().value||'not recorded']));}return result;}
+ function analyze(rows){const result={};for(const field of Object.keys(catalogs)){const groups=new Map();for(const r of rows){const k=entity(r,field);if(!groups.has(k))groups.set(k,new Set());
+  // An application state without an application ID cannot classify every orphan
+  // sharing the empty identity. Keep unlinked records available as Not recorded.
+  if(field==='AppStatus'&&!text(r.AppID))continue;
+  if(text(r[field]))groups.get(k).add(normalize(r[field]));}result[field]=new Map([...groups].map(([k,v])=>[k,v.size>1?'conflicting values':v.values().next().value||'not recorded']));}return result;}
  function matches(row,analysis,excluded){return Object.keys(catalogs).every(f=>!excluded[f].has(analysis[f].get(entity(row,f))||'not recorded'));}
  return {catalogs,labels,colours,colour,dark,light,normalize,analyze,matches};
 });

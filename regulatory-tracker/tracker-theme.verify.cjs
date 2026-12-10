@@ -47,18 +47,18 @@ module.exports=async function verifyTrackerThemes(page,{outputDir}){
  // state filter. A colour change must not reset any of these user choices.
  await page.locator('#host select[name=mode]').selectOption('Compare');
  await page.locator('#host input[name=query]').fill('SUB-00003');
- await page.locator('#host svg .predictionApproval path').first().waitFor();
- await page.locator('#host svg .predictionApproval path').first().click();
+ await page.locator('#host #chart svg .predictionApproval path').first().waitFor();
+ await page.locator('#host #chart svg .predictionApproval path').first().click();
  await page.locator('#host #selected-details').evaluate(node=>node.open=true);
  await page.locator('#host .prediction-date').waitFor();
  // Keep a surveyed interval clipped at the right edge, regardless of today's
  // date. Its continuation arrow must leave the adjacent pin control clickable.
  await page.evaluate(async()=>{const view=window.__themeVisual.app.view,windowRecord=view.data('surveyWindows')[0];if(!windowRecord)throw Error('Missing surveyed interval fixture');view.signal('range',[windowRecord.start-86400000,windowRecord.end-86400000]);await view.runAsync();});
- await page.locator('#host svg .surveyRangeContinuation path').first().waitFor();
- await page.locator('#host svg .pin text').first().click();
+ await page.locator('#host #chart svg .surveyRangeContinuation path').first().waitFor();
+ await page.locator('#host #chart svg .pin text').first().click();
  await require('./tracker-browser-helpers.cjs').toggleFilter(page,page.locator('#host .state-filter[data-field=SubStatus]'));await page.locator('#host .state-filter[data-field=SubStatus] input[value=rejected]').uncheck();await require('./tracker-browser-helpers.cjs').toggleFilter(page,page.locator('#host .state-filter[data-field=SubStatus]'));
  await page.waitForFunction(()=>!document.querySelector('#host .state-filter[data-field=SubStatus] input[value=rejected]').checked);
- await page.locator('#host svg .timeText text').filter({hasText:/^Year$/}).click();
+ await page.locator('#host #chart svg .timeText text').filter({hasText:/^Year$/}).click();
  const before=await viewState();
  assert.equal(before.pinned.length,1);assert.ok(before.signals.range);assert.ok(before.signals.selectedKey);
  await page.locator('#host #detail-body details').evaluateAll(nodes=>nodes.forEach(node=>node.open=true));
@@ -76,8 +76,8 @@ module.exports=async function verifyTrackerThemes(page,{outputDir}){
  assert.equal(await page.locator('#other .regulatory-timeline').getAttribute('data-theme'),'dark');
  assert.equal((await colours('#other .regulatory-timeline')).background,otherBackground,'Changing the first visual does not recolour its sibling');
 
- await page.locator('#host svg .timeText text').filter({hasText:/^Fit all$/}).click();
- await page.locator('#host svg .predictionApproval path').first().hover();
+ await page.locator('#host #chart svg .timeText text').filter({hasText:/^Fit all$/}).click();
+ await page.locator('#host #chart svg .predictionApproval path').first().hover();
  await page.locator('#host #tooltip').waitFor({state:'visible'});
  await readable('#host #tooltip');
  assert.match(await page.locator('#host #tooltip').innerText(),/approval|history|historical/i);
@@ -113,7 +113,7 @@ module.exports=async function verifyTrackerThemes(page,{outputDir}){
  await theme('dark');await theme('light');
  await send('Refresh host data');await require('./tracker-browser-helpers.cjs').resetFilters(page);
  await page.locator('#host select[name=mode]').selectOption('Hierarchy');await page.locator('#host #selected-details').evaluate(node=>node.open=false);
- await page.locator('#host svg .timeText text').filter({hasText:/^Fit all$/}).click();
+ await page.locator('#host #chart svg .timeText text').filter({hasText:/^Fit all$/}).click();
  await page.locator('#host #filter-status').filter({hasText:'60 submissions'}).waitFor();
  await page.locator('#host').screenshot({path:path.join(outputDir,'light-theme.png')});
  console.log('PASS: Dark default, whole-visual Light/Dark, readable controls/details/tooltips/quality, unchanged data and view state, independent visual instances, refresh/resize/empty data.');

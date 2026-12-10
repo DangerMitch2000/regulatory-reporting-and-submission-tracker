@@ -70,7 +70,7 @@ function auditMarks(marks) {
   view.signal('mode', 'Compare').signal('nowDate', date('2026-04-15')).signal('showRegistrationEnd', true);
   await view.runAsync();
   assert.equal(view.signal('themeMode'), 'dark');
-  assert.equal(view.background(), '#14181f');
+  assert.equal(view.background(), '#202d3a');
   const selectedKey = view.data('pageRows')[1].key;
   view.signal('selectedKey', selectedKey).signal('range', [date('2026-01-01'), date('2027-08-01')]);
   view.change('pinned', vega.changeset().insert({ pinKey: selectedKey }));
@@ -79,11 +79,14 @@ function auditMarks(marks) {
   assert.equal(view.data('sub').length, 9);
   assert.equal(view.data('predictionPoints').length, 9);
   const darkSVG = await view.toSVG();
-  assert.match(darkSVG, /fill="#14181f"/);
-  assert.match(darkSVG, /fill="#dbe3ef"/);
+  assert.match(darkSVG, /fill="#202d3a"/);
+  assert.match(darkSVG, /fill="#f0f5fa"/);
   for (const item of namedItems(view, 'ownState')) assert.equal(item.fill, view.signal('themeStateColors')[item.datum.StateColor]);
   const darkSelected = namedItems(view, 'rowBg').find(item => item.datum.key === selectedKey);
   assert.equal(darkSelected.fill, '#344460');
+  const darkPalette=view.signal('themePalette');
+  for(const item of namedItems(view,'ownState'))for(const background of [darkPalette.background,darkPalette.rowSelected,darkPalette.rowApplication,darkPalette.rowObjective])assert.ok(contrast(item.fill,background)>=4.5,`Readable dark state label ${item.fill} on ${background}`);
+  assert.ok(contrast(darkPalette.text,darkPalette.rowSelected)>=4.5);assert.ok(contrast(darkPalette.mutedText,darkPalette.rowSelected)>=4.5);
 
   view.signal('themeMode', 'light');
   await view.runAsync();
@@ -112,7 +115,7 @@ function auditMarks(marks) {
   const lightSVG = await view.toSVG();
   assert.match(lightSVG, /fill="#ffffff"/);
   assert.match(lightSVG, /fill="#172b43"/);
-  assert.doesNotMatch(lightSVG, /(?:fill|stroke)="#(?:14181f|dbe3ef|252d39|222b38|171e28|1b232e)"/);
+  assert.doesNotMatch(lightSVG, /(?:fill|stroke)="#(?:202d3a|f0f5fa|365570|293a4b|253546|243545)"/);
   assert.equal((lightSVG.match(/aria-roledescription="symbol mark"/g) || []).length, (darkSVG.match(/aria-roledescription="symbol mark"/g) || []).length);
 
   // Filtering remains keyed by the canonical colours. Changing themes after
