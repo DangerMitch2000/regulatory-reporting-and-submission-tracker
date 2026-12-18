@@ -1,4 +1,7 @@
 import {summarize,viewingDay,categories,selectStatusReview,formatDay,dateRoles} from './roadmap-2026.logic.js';
+import {summarizeExecutive,executiveSiteFilterKey,executiveSiteOptions,filterExecutiveSiteRows} from './roadmap-executive.logic.js';
+import {renderExecutive} from './roadmap-executive.ui.js';
+import {renderExecutiveReview} from './roadmap-executive-review.ui.js';
 import * as dispatchUI from '../shared/dispatch-required.js';
 const dispatchOptions=(dispatchUI.default||dispatchUI).options;
 const dispatchLabel=value=>dispatchOptions.find(item=>item.key===value)?.label||'All';
@@ -14,7 +17,7 @@ function darkPaint(value){
 }
 function paintRenderedTheme(root){
  if(root._roadmapTheme!=='dark')return;
- for(const node of root.querySelectorAll?.('svg [fill],svg [stroke],svg text')||[]){const fill=node.getAttribute('fill')||node.style.fill||(node.tagName?.toLowerCase()==='text'?'#43536a':null),stroke=node.getAttribute('stroke');if(fill)node.style.fill=darkPaint(fill);if(stroke)node.style.stroke=darkPaint(stroke);}
+ for(const node of root.querySelectorAll?.('svg [fill],svg [stroke],svg text')||[]){if(node.closest?.('.executive-overview'))continue;const fill=node.getAttribute('fill')||node.style.fill||(node.tagName?.toLowerCase()==='text'?'#43536a':null),stroke=node.getAttribute('stroke');if(fill)node.style.fill=darkPaint(fill);if(stroke)node.style.stroke=darkPaint(stroke);}
  for(const node of root.querySelectorAll?.('.legend i,.status-dot,.definitions strong,.dispatch-group')||[]){for(const property of ['color','backgroundColor','borderLeftColor'])if(node.style[property])node.style[property]=darkPaint(node.style[property]);}
 }
 function themeControl(parent,root,redraw){const wrap=el('div');wrap.className='theme-control';reviewSelect(wrap,{label:'Theme',value:root._roadmapTheme,options:[{key:'dark',label:'Dark'},{key:'light',label:'Light'}],onChange:value=>{root._roadmapTheme=value;redraw();}});parent.append(wrap);}
@@ -51,22 +54,29 @@ function restoreView(root,snapshot){
 }
 export function render(root,rows,options={}){const snapshot=captureView(root);try{const result=renderContents(root,rows,options);paintRenderedTheme(root);return result;}finally{restoreView(root,snapshot);}}
 function renderContents(root,rows,{now=new Date(),notice='',synthetic=false,includeInferred=false,onInference=()=>{},businessUnit='ID',onBusinessUnit=()=>{},expanded=new Set(),onExpansion=()=>{},mappedRoles=undefined,dispatchRequired='all',onDispatchRequired=()=>{},year=null,site='*',onYear=null,onSite=null}={}){
- const r=summarize(rows,viewingDay(now),includeInferred,businessUnit,{mappedRoles,dispatchRequired,year,site});root._roadmapTheme=root._roadmapTheme==='light'?'light':'dark';root.replaceChildren();root.className='roadmap2026 roadmap-theme-'+root._roadmapTheme;root.setAttribute('data-theme',root._roadmapTheme);
+ const review=root._statusReview||(root._statusReview={view:'executive',scope:'all',site:'*',month:'*',category:'*',subStatus:'*',roStatus:'*',query:'',page:0,worklistOpen:false,sort:{column:'id',direction:'asc'}});
+ const isExecutive=review.view==='executive';
+ if(isExecutive&&root._executiveSiteFilter===undefined)root._executiveSiteFilter=executiveSiteFilterKey(site);
+ const selectedSite=isExecutive?root._executiveSiteFilter:site;
+ const allSites=summarize(rows,viewingDay(now),includeInferred,businessUnit,{mappedRoles,dispatchRequired,year,site:isExecutive?'*':site});
+ const r=isExecutive&&selectedSite!=='*'?summarize(filterExecutiveSiteRows(rows,selectedSite),viewingDay(now),includeInferred,businessUnit,{mappedRoles,dispatchRequired,year,site:'*'}):allSites;
+ if(isExecutive){r.siteFilter=selectedSite;r.siteOptions=executiveSiteOptions(allSites);}
+ root._roadmapTheme=root._roadmapTheme==='light'?'light':'dark';root.replaceChildren();root.className='roadmap2026 roadmap-theme-'+root._roadmapTheme;root.setAttribute('data-theme',root._roadmapTheme);
  const opts={now,notice,synthetic,includeInferred,onInference,businessUnit,onBusinessUnit,expanded,onExpansion,mappedRoles,dispatchRequired,onDispatchRequired,year,site,onYear,onSite};const redraw=()=>render(root,rows,opts);
- const review=root._statusReview||(root._statusReview={view:'overview',scope:'all',site:'*',month:'*',category:'*',subStatus:'*',roStatus:'*',query:'',page:0,worklistOpen:false,sort:{column:'id',direction:'asc'}});
  review.expandedRows=review.expandedRows||new Set();if(review.month===undefined)review.month='*';if(review.category===undefined)review.category='*';
- if(root._slide)return review.view==='status'?statusSlide(root,r,opts,review,redraw):roadSlide(root,r,opts,redraw);root.onkeydown=null;
+ if(root._slide)return review.view==='executive'?executiveView(root,r,{...opts,site:selectedSite},redraw,true):review.view==='status'?statusSlide(root,r,opts,review,redraw):roadSlide(root,r,opts,redraw);root.onkeydown=null;
  const drill=(selection={})=>{Object.assign(review,{worklistOpen:true,scope:'all',month:'*',category:'*',site:'*',subStatus:'*',roStatus:'*',query:'',page:0},selection);redraw();};
  const header=el('header'),title=el('div'),actions=el('div');actions.className='header-actions';title.append(el('h1',r.year+' Roadmap'),el('p','As of '+formatDay(viewingDay(now))));header.append(title);themeControl(actions,root,redraw);slideButton(actions,redraw,root);header.append(actions);root.append(header);
  if(synthetic){const label=el('small','Synthetic example data');label.className='synthetic-label';root.append(label);}if(notice){const n=el('p',notice);n.className='notice';n.setAttribute('role','status');root.append(n);}
  const controls=el('div');controls.className='controls shared-controls';
  const units=r.units.map(u=>({key:JSON.stringify(u),label:u===null?'Unassigned':u}));reviewSelect(controls,{label:'Business unit',value:businessUnit==='*'?'*':JSON.stringify(businessUnit),options:units,all:true,onChange:value=>{resetDrill();onBusinessUnit(value==='*'?'*':JSON.parse(value));}});
- const resetDrill=()=>Object.assign(review,{month:'*',category:'*',site:'*',page:0});
+ const resetDrill=()=>{Object.assign(review,{month:'*',category:'*',site:'*',page:0});root._executiveReview=null;};
  reviewSelect(controls,{label:'Year',value:year===null||year===undefined?'':String(year),options:[{key:'',label:'Current year ('+now.getFullYear()+')'},...(r.years||[r.year]).map(y=>({key:String(y),label:String(y)}))],onChange:value=>{resetDrill();opts.year=value===''?null:Number(value);if(onYear)onYear(opts.year);else redraw();}});
- reviewSelect(controls,{label:'Site',value:site,options:r.siteOptions||r.sites,all:true,onChange:value=>{resetDrill();opts.site=value;if(onSite)onSite(value);else redraw();}});
+ reviewSelect(controls,{label:'Site',value:selectedSite,options:r.siteOptions||r.sites,all:true,onChange:value=>{resetDrill();if(isExecutive){root._executiveSiteFilter=executiveSiteFilterKey(value);redraw();}else{opts.site=value;if(onSite)onSite(value);else redraw();}}});
  reviewSelect(controls,{label:'Dispatch required',value:dispatchRequired,options:dispatchOptions,onChange:value=>{resetDrill();onDispatchRequired(value);}});
  const labelCheck=el('label'),check=el('input');labelCheck.className='inference-control';check.type='checkbox';check.checked=includeInferred;check.setAttribute('aria-label','Include inferred dispatches');check.onchange=()=>{resetDrill();onInference(check.checked);};labelCheck.append(check,document.createTextNode('Include inferred dispatches'));controls.append(labelCheck);
- reviewSelect(controls,{label:'View',value:review.view,options:[{key:'overview',label:'Overview'},{key:'status',label:'Status review'}],onChange:value=>{review.view=value;redraw();}});root.append(controls);
+ reviewSelect(controls,{label:'View',value:review.view,options:[{key:'executive',label:'Executive'},{key:'overview',label:'Overview'},{key:'status',label:'Status review'}],onChange:value=>{review.view=value;redraw();}});root.append(controls);
+ if(review.view==='executive'){title.remove();labelCheck.hidden=true;return executiveView(root,r,{...opts,site:selectedSite},redraw,false);}
  coverage(root,r,drill);
  if(review.view==='status'){statusReview(root,r,review,redraw);definitions(root);return r;}
  const main=el('section');main.className='overview-chart';main.setAttribute('aria-label','Dispatch overview');root.append(main);const heading=el('div');heading.className='chart-heading';heading.append(el('h2','Monthly dispatch outlook'));const inspect=el('button','Review Unconfirmed ('+r.totals[2]+')');inspect.className='reviewShortcut';inspect.onclick=()=>drill({scope:'unconfirmed'});heading.append(inspect);main.append(heading);
@@ -83,6 +93,29 @@ function renderContents(root,rows,{now=new Date(),notice='',synthetic=false,incl
  checks.append(el('p','Date issues are retained for review; conflicting dates are not guessed. '+r.missingIdRows+' rows without SubID cannot be counted as distinct submissions.'));
  if(r.issues.length){const list=el('ul');r.issues.forEach(x=>list.append(el('li',x.id+': '+x.fields.join(', '))));checks.append(list);}root.append(checks);definitions(root);
  if(!r.mappedRoles.includes('DispatchRequired'))root.append(el('small','Dispatch required is not mapped. Existing dispatch rules apply; blank is not treated as False.'));return r;
+}
+function executiveView(root,r,o,redraw,screenshot){
+ const summary=summarizeExecutive(r);root.classList.add('executive-page');
+ let captureControls;
+ const state=root._executiveReview||(root._executiveReview={open:false,scope:'chart',month:'*',category:'*',site:'*',query:'',page:0,expanded:new Set(),sort:{column:'id',direction:'asc'}});
+ const context=['Business unit: '+(o.businessUnit==='*'?'All':o.businessUnit??'Unassigned'),'Six main sites',o.site!=='*'?'Site: '+(r.siteOptions.find(item=>item.key===o.site)?.label||o.site):'',o.dispatchRequired!=='all'?'Dispatch required: '+dispatchLabel(o.dispatchRequired):''].filter(Boolean).join(' · ');
+ if(screenshot){
+  root.replaceChildren();root.classList.add('slideCapture','executive-capture');root.tabIndex=0;
+  const exit=()=>{const previous=root._normalViewSnapshot;root._normalViewSnapshot=null;root._slide=false;redraw();if(previous)restoreView(root,previous);};
+  root.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();exit();}};
+  captureControls=el('div');captureControls.className='capture-toolbar executive-capture-toolbar';const close=el('button','Exit screenshot mode');close.className='capture-exit';close.onclick=exit;captureControls.append(close);
+ }
+ renderExecutive(root,summary,{screenshot,captureControls,contextText:context,notice:o.notice,synthetic:o.synthetic,onSelect:screenshot?undefined:selection=>{Object.assign(state,{open:true,scope:'chart',month:'*',category:'*',site:'*',query:'',page:0},selection);redraw();}});
+ if(screenshot)root.focus({preventScroll:true});
+ if(!screenshot){
+  renderExecutiveReview(root,summary,state,redraw);
+  const explanation=el('details');explanation.className='executive-definitions';explanation.setAttribute('data-disclosure','executive-definitions');explanation.append(el('summary','How counts work'));
+  const content=el('div');content.append(el('p','Completed: recorded actual dispatch, whether completed before or after LBE. Late – In Progress: no confirmed dispatch more than seven calendar days after LBE. In Progress: no confirmed dispatch within that period or still planned ahead.'));
+  content.append(el('p','The chart uses LBE planned dispatch month and counts each submission once. Headline, monthly bars and site totals use the same six-site scope: ABO, ADJ, ADK, AJG, ARDG and SCR. Other or unresolved site associations remain available in Overview and Status review.'));
+  content.append(el('p','Records without a usable LBE date, conflicting dates, future actual dates or contradictory completion evidence remain in Review. Dispatch not required is excluded. No initial-plan fallback or inferred completion is used.'));
+  explanation.append(content);root.append(explanation);
+ }
+ return summary;
 }
 function coverage(parent,r,drill){
  const counts=r.coverage||{loadedDistinct:r.distinct,chart:r.total,outsideYear:r.outsideYear,undated:Math.max(0,r.distinct-r.total-r.outsideYear-r.excluded.length),excluded:r.excluded.length};

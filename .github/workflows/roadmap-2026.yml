@@ -64,27 +64,30 @@ jobs:
         run: npm run package -- --no-stats
       - name: Verify actual packaged runtime
         run: |
-          unzip 'roadmap-2026/dist/*.pbiviz' -d package-check
+          unzip 'roadmap-2026/dist/roadmap2026C61A02B948134819AE7073D8B9E5F604.1.6.0.0.pbiviz' -d package-check
           node roadmap-browser-run.cjs --package
       - name: Prepare release assets
         run: |
           mkdir -p roadmap-release
-          cp roadmap-2026/dist/*.pbiviz roadmap-release/roadmap-2026-1.5.1.0.pbiviz
+          cp 'roadmap-2026/dist/roadmap2026C61A02B948134819AE7073D8B9E5F604.1.6.0.0.pbiviz' roadmap-release/roadmap-2026-1.6.0.0.pbiviz
           cp README.md roadmap-release/ROADMAP-INSTALL.md
           cp roadmap-2026/verify/roadmap-preview-package.png roadmap-release/roadmap-preview.png
           cp roadmap-preview.html roadmap-release/roadmap-demo.html
-          tar --exclude=node_modules --exclude=.tmp --exclude=dist -czf roadmap-release/roadmap-2026-source.tar.gz -C .. roadmap/roadmap-2026 roadmap/roadmap-2026.build.cjs roadmap/roadmap-2026.verify.cjs roadmap/roadmap-2026.logic.js roadmap/roadmap-2026.ui.js roadmap/roadmap-2026.css roadmap/README.md roadmap/RELEASE-NOTES.md roadmap/roadmap-refresh-logic-test.cjs roadmap/roadmap-refresh-browser.cjs roadmap/roadmap-browser-run.cjs roadmap/roadmap-status.verify.cjs roadmap/roadmap-dispatch.verify.cjs shared/dispatch-required.js roadmap/test-next.cjs roadmap/test-host.cjs roadmap/test-render.cjs roadmap/prepare-preview.cjs roadmap/make-standalone.cjs
+          tar --exclude=node_modules --exclude=.tmp --exclude=dist -czf roadmap-release/roadmap-2026-source.tar.gz -C .. roadmap/roadmap-2026 roadmap/roadmap-2026.build.cjs roadmap/roadmap-2026.verify.cjs roadmap/roadmap-2026.logic.js roadmap/roadmap-2026.ui.js roadmap/roadmap-2026.css roadmap/roadmap-executive.logic.js roadmap/roadmap-executive.verify.cjs roadmap/roadmap-executive.ui.js roadmap/roadmap-executive-review.ui.js roadmap/roadmap-executive.css roadmap/roadmap-executive-browser.cjs roadmap/README.md roadmap/RELEASE-NOTES.md roadmap/roadmap-refresh-logic-test.cjs roadmap/roadmap-refresh-browser.cjs roadmap/roadmap-browser-run.cjs roadmap/roadmap-status.verify.cjs roadmap/roadmap-dispatch.verify.cjs shared/dispatch-required.js roadmap/test-next.cjs roadmap/test-host.cjs roadmap/test-render.cjs roadmap/prepare-preview.cjs roadmap/make-standalone.cjs
           cd roadmap-release
           sha256sum * > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: roadmap-2026-1.5.1
+          name: roadmap-2026-1.6.0
           path: roadmap/roadmap-release/
       - name: Stage all assets in a draft, then publish the preview
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.publish) ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+           contains(github.event.head_commit.message, '[publish roadmap-v1.6.0]'))
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: roadmap-2026-v1.5.1
+          RELEASE_TAG: roadmap-2026-v1.6.0
         run: |
           set -euo pipefail
           # Retry transient GitHub failures. Draft discovery uses the complete
@@ -136,7 +139,7 @@ jobs:
           if [ -z "$release_id" ]; then
             # If GitHub accepted creation but lost the response, rediscover the
             # existing draft before treating a retry's duplicate error as failure.
-            if ! retry_gh release create "$tag" --verify-tag --target "$tag_commit" --draft --prerelease --title 'Roadmap 1.5.1' --notes-file RELEASE-NOTES.md; then
+            if ! retry_gh release create "$tag" --verify-tag --target "$tag_commit" --draft --prerelease --title 'Roadmap 1.6.0' --notes-file RELEASE-NOTES.md; then
               release_id=$(find_release)
               if [ -z "$release_id" ]; then
                 echo "Draft creation failed and the complete release list contains no matching draft." >&2
