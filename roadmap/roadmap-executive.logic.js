@@ -1,5 +1,5 @@
-// Executive counts are a planned-month cohort. The operational Roadmap keeps
-// its existing actual-first month allocation; this module never changes it.
+// Completed LM dispatches follow the actual dispatch month. Only open work
+// uses the planned month. Never infer a dispatch from a downstream milestone.
 const calendarDay = 86400000;
 export const executiveGraceDays = 7;
 export const executiveCategories = [
@@ -112,8 +112,10 @@ export function filterExecutiveSiteRows(rows,selection='*') {
 /**
  * Count the already-filtered, distinct records in baseSummary.allRecords.
  *
- * Default LBE is strict: a missing/invalid LatestDispatch is reviewed, never
- * replaced by OriginalDispatch. Both dates remain in the copied evidence.
+ * The actual LM dispatch date establishes both completion and its reporting
+ * month, regardless of the quality or year of the plan. For open work, only
+ * a blank LBE allows the initial plan to supply the month and grace period.
+ * Invalid/conflicting dates stay available for review.
  * Pending work becomes Late – In Progress on day eight after its plan. This
  * is a date-based reporting label for an unconfirmed dispatch, not proof that
  * the physical work is unfinished. Later milestone evidence or terminal
@@ -134,8 +136,7 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
  const today = Number.isFinite(base.today) ? base.today : Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
  const year = Number.isInteger(base.year) ? base.year : new Date(today).getUTCFullYear();
  const chosenBaseline = baseline === 'original' ? 'original' : 'latest';
- const planField = chosenBaseline === 'original' ? 'OriginalDispatch' : 'LatestDispatch';
- const planName = chosenBaseline === 'original' ? 'Initial planned dispatch' : 'LBE planned dispatch';
+ const preferredPlanField = chosenBaseline === 'original' ? 'OriginalDispatch' : 'LatestDispatch';
  const categories = executiveCategories.map(category => ({...category}));
  const zero = () => categories.map(() => 0);
  const months = Array.from({length:12},zero), totals = zero(), records = [], reviewRecords = [], notRequiredRecords = [], outsideYearRecords = [], allRecords = [], scopedOutSiteRecords = [], sites = new Map(), reasonCounts = new Map();
@@ -157,12 +158,18 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
   }
  };
  for (const [id,sourceRecords] of groups) {
-  const source = sourceRecords[0], plan = dateValue(source,planField), actual = dateValue(source,'ActualDispatch'), site = allocation(source);
+  const source = sourceRecords[0], actual = dateValue(source,'ActualDispatch'), site = allocation(source);
+  const preferredPlan = dateValue(source,preferredPlanField);
+  const fallback = actual.kind === 'blank' && chosenBaseline === 'latest' && preferredPlan.kind === 'blank';
+  const planField = fallback ? 'OriginalDispatch' : preferredPlanField;
+  const plan = fallback ? dateValue(source,planField) : preferredPlan;
   const planDay = plan.kind === 'date' ? plan.day : null;
+  const reportingDay = actual.kind === 'blank' ? planDay : actual.kind === 'date' ? actual.day : null;
+  const reportingField = reportingDay === null ? null : actual.kind === 'date' ? 'ActualDispatch' : planField;
   const record = {...source,id,sourceCategory:source.category,sourceMonth:source.month,sourceSiteKey:source.siteKey,sourceSite:source.site,
    sourceCoverageBucket:source.coverageBucket,sourceOutsideChart:source.outsideChart,
    siteKey:site.key,site:site.label,executiveSites:site.associations,
-   month:null,category:null,executiveLabel:'',planDay,planField,
+   month:null,category:null,executiveLabel:'',planDay,planField,reportingDay,reportingField,
    graceEndDay:planDay === null ? null : planDay+executiveGraceDays*calendarDay,
    completionGraceEndDay:planDay === null ? null : planDay+executiveGraceDays*calendarDay,
    actualAfterPlan:actual.kind === 'date' && planDay !== null ? actual.day > planDay : null,
@@ -180,27 +187,34 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
    const item = {...record,executiveLabel:'Dispatch not required',executiveCoverageBucket:'notRequired',outsideChart:true};
    notRequiredRecords.push(item);allRecords.push(item);continue;
   }
-  if (plan.kind !== 'date') {
-   review(record,[{code:plan.kind === 'blank' ? 'missing-plan' : 'plan-date-issue',label:planName+(plan.kind === 'blank' ? ' date is not recorded.' : ' date is invalid or conflicting.'),field:planField}]);continue;
+  if (actual.kind === 'issue') {
+   review(record,[{code:'actual-dispatch-issue',label:'Actual dispatch date is invalid or conflicting.',field:'ActualDispatch'}]);continue;
   }
-  if (new Date(plan.day).getUTCFullYear() !== year) {
-   const item = {...record,executiveLabel:'Outside selected plan year',executiveCoverageBucket:'outsideYear',outsideChart:true};
+  if (actual.kind === 'date' && actual.day > today) {
+   review(record,[{code:'future-actual-dispatch',label:'Actual dispatch date is after the as-of date.',field:'ActualDispatch'}]);continue;
+  }
+  if (reportingDay !== null && new Date(reportingDay).getUTCFullYear() !== year) {
+   const item = {...record,executiveLabel:'Outside selected year',executiveCoverageBucket:'outsideYear',outsideChart:true};
    outsideYearRecords.push(item);allRecords.push(item);continue;
   }
-  const reasons = [];
-  if (actual.kind === 'issue') reasons.push({code:'actual-dispatch-issue',label:'Actual dispatch date is invalid or conflicting.',field:'ActualDispatch'});
-  else if (actual.kind === 'date' && actual.day > today) reasons.push({code:'future-actual-dispatch',label:'Actual dispatch date is after the as-of date.',field:'ActualDispatch'});
-  else if (actual.kind === 'blank') {
+  if (actual.kind === 'blank') {
+   const reasons = [];
+   if (plan.kind === 'blank') {
+    reasons.push({code:'missing-plan',label:fallback ? 'LBE and initial planned dispatch dates are both missing.' : 'Initial planned dispatch date is missing.',field:planField});
+   } else if (plan.kind === 'issue') {
+    const planName = planField === 'OriginalDispatch' ? 'Initial planned dispatch' : 'LBE planned dispatch';
+    reasons.push({code:'plan-date-issue',label:planName+' date is invalid or conflicting.',field:planField});
+   }
    for (const [field,label] of [['ActualSubmission','Actual submission'],['ActualApproval','Actual approval']]) {
     const evidence = dateValue(source,field);
     if (evidence.kind === 'date') reasons.push({code:field+'-without-dispatch',label:label+' is recorded without an actual dispatch date.',field});
     else if (evidence.kind === 'issue') reasons.push({code:field+'-issue-without-dispatch',label:label+' date is invalid or conflicting; confirm the missing dispatch date.',field});
    }
    reasons.push(...terminalEvidence(source));
+   if (reasons.length) {review(record,reasons);continue;}
   }
-  if (reasons.length) {review(record,reasons);continue;}
   const category = actual.kind === 'date' ? 0 : today > record.graceEndDay ? 1 : 2;
-  const month = new Date(plan.day).getUTCMonth();
+  const month = new Date(reportingDay).getUTCMonth();
   const item = {...record,month,category,executiveLabel:categories[category].label,executiveCoverageBucket:'chart',outsideChart:false};
   records.push(item);allRecords.push(item);months[month][category]++;totals[category]++;
   if (!sites.has(site.key)) sites.set(site.key,{...site,totals:zero(),months:Array.from({length:12},zero),total:0});
@@ -213,7 +227,7 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
  const missingIdRows = (base.missingIdRows ?? base.coverage?.missingIdRows ?? 0)+unidentifiedSummaryRecords;
  const scopedDistinct = groups.size-scopedOutSiteRecords.length;
  const coverage = {loadedDistinct:groups.size,scopedDistinct,scopedOutSite:scopedOutSiteRecords.length,chart:total,review:reviewRecords.length,notRequired:notRequiredRecords.length,outsideYear:outsideYearRecords.length,missingIdRows};
- return {year,today,baseline:chosenBaseline,planField,planBasisLabel:chosenBaseline === 'latest' ? 'LBE planned dispatch' : 'Initial planned dispatch',
+ return {year,today,baseline:chosenBaseline,planField:preferredPlanField,planBasisLabel:chosenBaseline === 'latest' ? 'LBE planned dispatch' : 'Initial planned dispatch',
   graceDays:executiveGraceDays,
   scopeLabel:!base.siteFilter || base.siteFilter === '*' ? 'Six main sites' : 'Selected main sites',scopeSiteCodes:[...mainSites],loadedDistinct:groups.size,scopedDistinct,
   categoryNote:'Late – In Progress means the plan plus seven calendar days has passed without confirmed dispatch; it does not prove that the work is unfinished.',
@@ -222,7 +236,7 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
   categories,totals,months,total,onTime:totals[0],completed:totals[0],lateInProgress:totals[1],inProgress:totals[2],
   siteCount:siteList.filter(site => site.isNamed).length,mainSiteCount:siteList.filter(site => site.isMainSite).length,sites:siteList,
   records,reviewRecords,reviewCount:reviewRecords.length,reviewReasons:[...reasonCounts.values()].sort((a,b) => a.key.localeCompare(b.key)),
-  notRequiredRecords,notRequiredCount:notRequiredRecords.length,notRequiredInYearCount:notRequiredRecords.filter(record => record.planDay !== null && new Date(record.planDay).getUTCFullYear() === year).length,
+  notRequiredRecords,notRequiredCount:notRequiredRecords.length,notRequiredInYearCount:notRequiredRecords.filter(record => record.reportingDay !== null && new Date(record.reportingDay).getUTCFullYear() === year).length,
   outsideYearRecords,outsideYearCount:outsideYearRecords.length,unassignedCount:sites.get('unassigned')?.total || 0,multipleSiteCount:sites.get('ambiguous')?.total || 0,
   scopedOutSiteRecords,scopedOutSiteCount:scopedOutSiteRecords.length,scopedOutSiteReasonCounts:{unassigned:scopedOutSiteRecords.filter(record=>record.siteKey==='unassigned').length,multiple:scopedOutSiteRecords.filter(record=>record.siteKey==='ambiguous').length,other:scopedOutSiteRecords.filter(record=>!['unassigned','ambiguous'].includes(record.siteKey)).length},
   missingIdRows,allRecords,coverage,sourceCoverage:base.coverage};

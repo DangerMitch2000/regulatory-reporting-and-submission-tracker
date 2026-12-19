@@ -32,15 +32,16 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
   row('EXEC-FUTURE-ACTUAL',{LatestDispatch:'2026-12-30',ActualDispatch:'2026-12-20'}),
   row('EXEC-STATUS-NO-ACTUAL',{SubStatus:'Completed'}),
   row('EXEC-EVIDENCE-NO-ACTUAL',{ActualSubmission:'2026-12-12'}),
+  row('EXEC-RO-APPROVAL',{ActualApproval:'2026-12-12',ROStatus:'Health Authority Approved'}),
   row('EXEC-CONFLICT',{LatestDispatch:'2026-01-01'}),row('EXEC-CONFLICT',{LatestDispatch:'2026-02-01'}),
   row('EXEC-NOT-REQUIRED',{LatestDispatch:'2026-08-01',ActualDispatch:'2026-08-01',DispatchRequired:false}),
-  row('EXEC-OTHER-YEAR',{LatestDispatch:'2027-01-01',ActualDispatch:'2026-12-15'}),
+  row('EXEC-OTHER-YEAR',{LatestDispatch:'2027-01-01'}),
   row('EXEC-OTHER-UNIT',{ActualDispatch:'2026-12-10',BusinessUnit:'CMI'}),
   row('',{LatestDispatch:'2026-01-01'})
  ];
- const chartIDs=['EXEC-ON-LBE','EXEC-LATE','EXEC-PENDING-DAY7','EXEC-PENDING-DAY8','EXEC-FUTURE-PLAN','EXEC-COMPLETED-LATE','EXEC-COMPLETED-DAY7','EXEC-COMPLETED-DAY8','EXEC-SCR','EXEC-PLAN-YEAR'];
- const reviewIDs=['EXEC-NO-LBE','EXEC-BAD-ACTUAL','EXEC-FUTURE-ACTUAL','EXEC-STATUS-NO-ACTUAL','EXEC-EVIDENCE-NO-ACTUAL','EXEC-CONFLICT'];
- const completedIDs=['EXEC-ON-LBE','EXEC-COMPLETED-LATE','EXEC-COMPLETED-DAY7','EXEC-COMPLETED-DAY8','EXEC-SCR','EXEC-PLAN-YEAR'];
+ const completedIDs=['EXEC-ON-LBE','EXEC-COMPLETED-LATE','EXEC-COMPLETED-DAY7','EXEC-COMPLETED-DAY8','EXEC-SCR','EXEC-NO-LBE'];
+ const chartIDs=[...completedIDs,'EXEC-LATE','EXEC-PENDING-DAY7','EXEC-PENDING-DAY8','EXEC-FUTURE-PLAN'];
+ const reviewIDs=['EXEC-RO-APPROVAL','EXEC-BAD-ACTUAL','EXEC-FUTURE-ACTUAL','EXEC-STATUS-NO-ACTUAL','EXEC-EVIDENCE-NO-ACTUAL','EXEC-CONFLICT'];
  const worklist=()=>scope.locator('.executive-worklist'),records=()=>worklist().locator('tbody tr[data-submission-id]');
  const ids=()=>records().evaluateAll(rows=>rows.map(item=>item.dataset.submissionId));
  const expectIDs=async(expected,label)=>assert.deepEqual((await ids()).sort(),expected.slice().sort(),label);
@@ -59,10 +60,11 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  assert.equal(await scope.getByRole('combobox',{name:'Theme',exact:true}).inputValue(),'dark','existing Dark preference remains the default');
  assert.deepEqual(await page.evaluate(()=>window.__roadmapTest.roles),['SubID','OriginalDispatch','LatestDispatch','ActualDispatch','ActualSubmission','ActualApproval','Site','BusinessUnit','SubStatus','ROStatus','DispatchRequired'],'all eleven role mappings remain unchanged');
  await send(fixture.flatMap(item=>[item,item]));await choose('Year','2026');await choose('Site','*');await choose('Dispatch required','all');
- assert.match(await executive().locator('h1').innerText(),/2026 LM Dispatch Overview/);
+ assert.match(await executive().locator('h1').innerText(),/2026 LM Dispatch Overview/i);
+ assert.match(await executive().locator('.exec-total-link').innerText(),/10 submissions/i);
  assert.match(await executive().innerText(),/18 Dec 2026/);
- assert.match(await executive().locator('.exec-chart-basis').innerText(),/LBE|latest/i);
- assert.deepEqual(await chartTotals(),{categories:[6,2,2],months:[2,1,1,0,0,2,0,0,0,0,1,3],total:10},'planned-month buckets, strict LBE and seven-day pending categories reconcile for the six main sites');
+ assert.match(await executive().locator('.exec-chart-basis').innerText(),/actual.*LBE.*initial/i);
+ assert.deepEqual(await chartTotals(),{categories:[6,2,2],months:[2,0,1,0,0,2,1,0,0,0,1,3],total:10},'actual LM dispatch month for completed, planned month for open, and seven-day pending categories reconcile');
  assert.match(await executive().locator('.exec-average-label').innerText(),/2026 average: 0\.8/,'annual average includes all twelve calendar months');
  assert.ok(Math.abs(Number(await executive().locator('[data-executive-average]').getAttribute('data-value'))-10/12)<1e-10,'average line uses the exact total divided by twelve');
  assert.equal(await metric('completed'),6,'headline counts all confirmed dispatches, including completions after plan');
@@ -81,6 +83,8 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
 
  await executive().locator('[data-executive-metric="total"]').click();await expectIDs(chartIDs,'all executive records are deduplicated within the six-site scope');
  await executive().getByRole('button',{name:'Completed: 6',exact:true}).click();await expectIDs(completedIDs,'completed legend drills into all confirmed actual dispatches regardless of timing');
+ await executive().locator('.exec-monthly-svg rect[data-month="0"][data-category="0"]').click();await expectIDs(['EXEC-ON-LBE','EXEC-COMPLETED-LATE'],'January includes January actuals with a February plan and excludes previous-year actuals with January plans');
+ await executive().locator('.exec-monthly-svg rect[data-month="6"][data-category="0"]').click();await expectIDs(['EXEC-NO-LBE'],'a missing LBE does not hide a completed dispatch');
  await executive().locator('.exec-metrics [data-executive-metric="late-in-progress"]').click();await expectIDs(['EXEC-LATE','EXEC-PENDING-DAY8'],'compact late summary drills into its exact category');
  await executive().locator('.exec-metrics [data-executive-metric="in-progress"]').click();await expectIDs(['EXEC-PENDING-DAY7','EXEC-FUTURE-PLAN'],'compact in-progress summary drills into its exact category');
  await executive().locator('.exec-monthly-svg rect[data-month="11"][data-category="1"]').click();await expectIDs(['EXEC-PENDING-DAY8'],'pending becomes late on day 8');
@@ -90,7 +94,7 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await scarborough.locator('.exec-site-total').click();await expectIDs(['EXEC-SCR'],'SCR aliases count once');
  assert.equal(await executive().locator('.exec-additional-site').count(),0,'unassigned, other and multiple-site allocations are outside the executive slide');
  assert.doesNotMatch(await executive().innerText(),/Unassigned|Multiple sites|Other site/,'executive slide does not mix other allocations into its six-site scope');
- await executive().locator('[data-executive-review-count]').click();await expectIDs(reviewIDs,'review includes absent LBE, future/invalid/conflicting actual and contradictory milestone evidence');
+ await executive().locator('[data-executive-review-count]').click();await expectIDs(reviewIDs,'review keeps conflicting plans, future or invalid actuals and contradictory evidence including an RO approval without dispatch');
  await close();
 
  // Worklist interactions affect exact records and retain source evidence.
@@ -116,7 +120,7 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await scope.getByRole('checkbox',{name:'Include inferred dispatches',exact:true}).uncheck();
  await choose('View','executive');
  await choose('Business unit','*');assert.equal((await chartTotals()).total,11,'shared BU filters apply to executive cohort');await choose('Business unit','"ID"');
- await choose('Site','site:ABO');await executive().locator('[data-executive-metric="total"]').click();await expectIDs(['EXEC-ON-LBE','EXEC-PLAN-YEAR'],'executive site filtering does not reallocate multi-site submissions');await close();await choose('Site','*');
+ await choose('Site','site:ABO');await executive().locator('[data-executive-metric="total"]').click();await expectIDs(['EXEC-ON-LBE','EXEC-NO-LBE'],'executive site filtering does not reallocate multi-site submissions');await close();await choose('Site','*');
  // Different submissions can use different spellings of the same site. The
  // top filter must select the same union as the combined Scarborough card.
  const scrFixture=[row('SCR-CODE-ONLY',{LatestDispatch:'2026-03-01',ActualDispatch:'2026-03-01',Site:'SCR'}),row('SCR-LONG-ONLY',{LatestDispatch:'2026-03-01',ActualDispatch:'2026-03-01',Site:'Abbott Diagnostics Scarborough, Inc.'})];
@@ -157,6 +161,7 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
    await page.mouse.move(0,0);
    await page.waitForFunction(()=>{const toolbar=document.querySelector('.executive-capture-toolbar');return !toolbar||Number(getComputedStyle(toolbar).opacity)<=.01;});
    assert.equal(await executive().getAttribute('class').then(value=>value.includes('executive-screenshot')),true);
+   assert.equal(await root.locator('.dispatch-diagnostics,[data-diagnostic-scope],.exec-review-link,.exec-scope-note').count(),0,'diagnostics stay off the presentation slide');
    assert.equal((await chartTotals()).total,10,'screenshot keeps the same executive cohort');assert.equal(await siteTotal(),10);
    assert.deepEqual(await executive().locator('.exec-metrics [data-percentage]').evaluateAll(items=>items.map(item=>[Number(item.dataset.count),Number(item.dataset.percentage)])),[[6,60],[2,20],[2,20]],'screenshot summary uses the same counts and percentages as the chart');
    const geometry=await root.evaluate(element=>{const panel=element.querySelector('.executive-overview'),header=panel.querySelector('.exec-header'),metrics=panel.querySelector('.exec-metrics'),chart=panel.querySelector('.exec-chart-plot'),svg=panel.querySelector('.exec-monthly-svg'),bounds=element.getBoundingClientRect(),pb=panel.getBoundingClientRect(),cb=chart.getBoundingClientRect(),sb=svg.getBoundingClientRect();return {width:element.clientWidth,scrollWidth:element.scrollWidth,height:element.clientHeight,scrollHeight:element.scrollHeight,headerHeight:header.getBoundingClientRect().height,metricsHeight:metrics.getBoundingClientRect().height,panelBottom:pb.bottom-bounds.top,plotWidth:cb.width,plotHeight:cb.height,svgWidth:sb.width,svgHeight:sb.height};});
@@ -169,10 +174,81 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
   }
  }
 
+ // A synthetic example of the reported totals, not a reconstruction of the live data.
+ // Multiple sites and approval evidence are deliberately assigned here to test ID-level
+ // reconciliation. The Overview population must stay intact for comparison.
+ const ardg=(id,change={})=>row(id,{Site:'ARDG',...change});
+ const series=(n,prefix,build)=>Array.from({length:n},(_,i)=>ardg(prefix+String(i).padStart(3,'0'),build(i)));
+ const completed=series(59,'LM-DONE-',i=>({
+  ActualDispatch:'2026-03-01',LatestDispatch:i===0?null:i===1?'2025-12-01':i===2?'2027-01-03':'2026-02-01',OriginalDispatch:null
+ }));
+ const synthetic=[
+  ...completed,...completed.slice(-3).map(item=>({...item,Site:'ADJ'})),
+  ...series(9,'LM-OPEN-',i=>({LatestDispatch:i===0?null:'2026-12-23',OriginalDispatch:'2026-12-24'})),
+  ...series(13,'LM-PAST-',i=>i<6?{ActualApproval:'2026-12-14',ROStatus:'Health Authority Approved'}:
+   i===6||i===7?{LatestDispatch:null,OriginalDispatch:i===6?'2026-12-10':'2026-12-11'}:{}),
+  ...series(215,'LM-OUT-',()=>({LatestDispatch:'2026-01-06',ActualDispatch:'2025-12-23'})),
+  ...series(227,'LM-NODATE-',()=>({OriginalDispatch:null,LatestDispatch:null})),
+  ardg(''),row('LM-DIFFERENT-SITE',{Site:'ADK',ActualDispatch:'2026-03-01'})
+ ];
+ await resize(1440,810);await send(synthetic);await choose('Site','site:ARDG');
+ assert.deepEqual(await chartTotals(),{categories:[56,6,10],months:[0,0,56,0,0,0,0,0,0,0,0,16],total:72},'completed uses actual month even with absent or cross-year plans; blank LBE on open work uses the initial plan');
+ await executive().locator('.exec-metrics [data-executive-metric="in-progress"]').click();
+ await expectIDs([...synthetic.filter(item=>item.SubID.startsWith('LM-OPEN-')).map(item=>item.SubID),'LM-PAST-007'],'day seven of the initial plan grace period is still in progress');
+ await executive().locator('.exec-metrics [data-executive-metric="late-in-progress"]').click();
+ await expectIDs(['LM-PAST-006','LM-PAST-008','LM-PAST-009','LM-PAST-010','LM-PAST-011','LM-PAST-012'],'day eight of the initial plan grace period is late');
+ await close();
+ await choose('Year','2025');assert.equal(await metric('completed'),215,'prior-year actual LM dispatches follow the selected actual year even with a later LBE');
+ await choose('Year','2026');await choose('View','overview');
+ assert.equal(await scope.getByRole('combobox',{name:'Site',exact:true}).inputValue(),'site:ARDG','shared main site survives a switch to Overview');
+ assert.match(await root.locator('.chart-total').innerText(),/\b81\b/,'Overview includes the selected main site association even when it is shared');
+ await choose('View','diagnostics');
+ const panel=root.locator('.dispatch-diagnostics'),metricButton=key=>panel.locator('[data-diagnostic-metric="'+key+'"]'),scopeButton=key=>panel.locator('[data-diagnostic-scope="'+key+'"]');
+ const diagnosticsIDs=()=>panel.locator('tbody [data-submission-id]').evaluateAll(nodes=>nodes.map(item=>item.dataset.submissionId).sort());
+ const compareCounts=async(key,expected)=>assert.deepEqual(await metricButton(key).evaluate(item=>[Number(item.dataset.overview),Number(item.dataset.executive),Number(item.dataset.net)]),expected,'Diagnostics compares '+key+' records for exactly the selected site and year');
+ assert.equal(await panel.count(),1);assert.equal(await scope.getByRole('button',{name:'Screenshot mode',exact:true}).count(),0,'Diagnostics has no slide capture action');
+ await compareCounts('all',[81,72,-9]);await compareCounts('completed',[59,56,-3]);
+ for(const [name,value]of Object.entries({differences:9,overviewOnly:9,executiveOnly:0,both:72,neither:442,all:523})){
+  assert.equal(await scopeButton(name).getAttribute('data-count'),String(value),'Diagnostics scope '+name);
+ }
+ for(const n of [523,81,215,227])assert.ok((await panel.locator('.diagnostic-coverage').innerText()).includes(String(n)),'loaded count breakdown includes '+n);
+ const overlapping=completed.slice(-3).map(item=>item.SubID);
+ assert.deepEqual(await diagnosticsIDs(),[...overlapping,...synthetic.filter(item=>item.ActualApproval).map(item=>item.SubID)].sort(),'all and only differing IDs appear initially');
+ const reasons=panel.locator('[data-diagnostic-reason]');
+ await reasons.selectOption('Multiple site associations');
+ assert.deepEqual(await diagnosticsIDs(),overlapping,'filtering by reason isolates multi-site exceptions');
+ await reasons.selectOption('');
+ await panel.getByRole('button',{name:'Sort by Submission ID',exact:true}).click();
+ assert.equal(await panel.locator('tbody tr[data-submission-id]').first().getAttribute('data-submission-id'),'LM-PAST-005','descending sort targets the diagnostic record list');
+ await panel.getByRole('button',{name:'Sort by Submission ID',exact:true}).click();
+ await metricButton('completed').click();await scopeButton('overviewOnly').click();
+ assert.deepEqual(await diagnosticsIDs(),overlapping,'completed comparison excludes approvals without a dispatch');
+ await metricButton('all').click();await scopeButton('differences').click();
+ const query=panel.getByRole('searchbox',{name:'Search diagnostic records',exact:true});await query.fill('LM-PAST-000');
+ assert.deepEqual(await diagnosticsIDs(),['LM-PAST-000'],'search isolates one differing submission');
+ await panel.locator('[data-submission-id="LM-PAST-000"] .record-toggle').click();
+ const evidence=panel.locator('[data-detail-for="LM-PAST-000"]');
+ assert.match(await evidence.innerText(),/Health Authority Approved/i);assert.match(await evidence.innerText(),/14 Dec 2026/);
+ await panel.locator('.copy-ids').click();assert.equal(await page.evaluate(()=>window.executiveCopies.at(-1)),'LM-PAST-000','copy respects diagnostic search');
+ await query.fill('');await scopeButton('neither').click();
+ const firstPage=await diagnosticsIDs();assert.ok(firstPage.length>0&&firstPage.length<442,'diagnostic records are paginated');
+ await panel.getByRole('button',{name:'Next',exact:true}).click();
+ assert.ok((await diagnosticsIDs()).every(id=>!firstPage.includes(id)),'paging displays a disjoint set of records');
+ await query.fill('LM-NODATE-000');assert.deepEqual(await diagnosticsIDs(),['LM-NODATE-000'],'the undated population remains inspectable');
+ await query.fill('');await scopeButton('differences').click();
+ for(const width of [1440,800,400]){
+  await resize(width,740);
+  assert.ok(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Diagnostics confines any table overflow to its own frame at '+width);
+  if(width===1440)await capture('diagnostics');
+ }
+ await resize(1440,800);await choose('View','executive');
+ assert.equal((await chartTotals()).total,72,'returning from Diagnostics preserves the selected ARDG scope');
+ await choose('Site','*');
+
  // An honest empty or partial scope is not silently broadened to all data.
  await send([row('NO-ID',{BusinessUnit:'CMI'})]);assert.equal((await chartTotals()).total,0);assert.equal(await scope.getByRole('combobox',{name:'Business unit',exact:true}).inputValue(),'"ID"');
  assert.deepEqual(await executive().locator('.exec-metrics [data-percentage]').evaluateAll(items=>items.map(item=>[Number(item.dataset.count),Number(item.dataset.percentage)])),[[0,0],[0,0],[0,0]],'empty cohort has zero counts and percentages');assert.doesNotMatch(await executive().locator('.exec-metrics').innerText(),/NaN|Infinity/);for(const item of await executive().locator('.exec-metrics [data-percentage]').all())assert.match(await item.innerText(),/0(?:\.0)?%/,'empty percentage is shown as zero');
- await send([row('NO-LBE-MAPPING',{ActualDispatch:'2026-01-01',OriginalDispatch:'2026-01-01'})],false,['LatestDispatch']);assert.equal((await chartTotals()).total,0,'unmapped LBE does not fall back to initial plan');assert.equal(Number(await executive().locator('[data-executive-review-count]').getAttribute('data-executive-review-count')),1);
+ await send([row('NO-LBE-MAPPING',{ActualDispatch:'2026-01-01',OriginalDispatch:null})],false,['LatestDispatch']);assert.equal(await metric('completed'),1,'an actual LM dispatch needs no LBE field or initial plan');
  await send([row('ONLY-COMPLETED',{LatestDispatch:'2026-01-01',ActualDispatch:'2026-01-01'})]);assert.equal(await executive().locator('.exec-legend-item').count(),3,'the three requested categories remain consistent with zero pending counts');
  await send(fixture,true);assert.match(await executive().locator('[role="status"]').innerText(),/delivered|partial|limited/i);await scope.getByRole('button',{name:'Screenshot mode',exact:true}).click();assert.match(await executive().locator('[role="status"]').innerText(),/delivered|partial|limited/i);await root.focus();await page.keyboard.press('Escape');
  const many=Array.from({length:67},(_,index)=>row('EXEC-PAGE-'+String(index).padStart(3,'0')));
@@ -189,6 +265,6 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  assert.equal((await chartTotals()).total,10000,'large executive cohorts remain distinct');assert.equal(await siteTotal(),10000);
  await executive().locator('[data-executive-metric="total"]').click();assert.equal((await ids()).length,30,'large executive drill keeps DOM paged');assert.ok(await root.locator('*').count()<5000,'large executive result does not render ten thousand record rows');assert.ok(elapsed<10000,'10,000 executive submissions render within ten seconds ('+Math.round(elapsed)+'ms)');await close();
  await send(fixture);await resize(1440,800);await choose('Theme','dark');await page.clock.setFixedTime(new Date(originalTime));
- console.log('PASS ('+mode+'): Executive default; Completed plus strict LBE+7 pending categories; planned-month/six-site/headline reconciliation; exact mouse and keyboard drill IDs; review evidence; SCR aliases; other/unallocated sites retained operationally; both themes, Wallace font stack and responsive screenshots; optional fields and partial delivery; 10,000 distinct / 30,000 joined executive rows ('+Math.round(elapsed)+'ms).');
+ console.log('PASS ('+mode+'): Executive default; actual LM dispatch dates, LBE with initial fallback and grace period; reconciliation by submission; exact drill IDs and review evidence; SCR aliases; both themes, Wallace font stack and responsive screenshots; optional fields and partial delivery; 10,000 distinct / 30,000 joined executive rows ('+Math.round(elapsed)+'ms).');
  return {mode,chart:10,review:6,completed:6};
 };

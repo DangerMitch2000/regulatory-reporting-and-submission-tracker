@@ -1,51 +1,42 @@
-# Roadmap 1.6.0
-
-A yearly dispatch visual with an executive presentation view, monthly/site drilldowns and operational worklists. This is separate from Regulatory Tracker and Site Submission Outlook.
-
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/roadmap-2026-v1.6.0/roadmap-2026-1.6.0.0.pbiviz) · [Interactive synthetic demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/roadmap/roadmap-preview.html) · [Release](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/tag/roadmap-2026-v1.6.0)
+# Dispatch Roadmap 1.7.0
 
 ## Install or update
 
-Import **roadmap-2026-1.6.0.0.pbiviz** using Power BI's **Visualizations → … → Import a visual from a file**. Replace the existing Roadmap when prompted. The visual GUID and all eleven field roles are unchanged, so existing mappings carry over. No additional fields are required.
+In Power BI Desktop, choose **Visualizations → … → Import a visual from a file** and open **roadmap-2026-1.7.0.0.pbiviz**. Replace the existing Roadmap when prompted. The visual keeps its identity and all eleven field mappings. Check that **ActualDispatch** is mapped to the submission’s actual LM dispatch date.
 
-The visual opens in **Executive**, with **Business unit = ID**, the current calendar year and **Dark** theme. Choose **Light** for the white presentation layout. If ID has no delivered records, its result stays empty; the visual does not silently select All. Choose Overview or Status review for the existing operational views.
+The default view is **Executive**, with business unit **ID**, the current calendar year and the **Dark** theme. Choose **Light** for a white presentation slide. Filters and theme persist through ordinary resizing and updates in the same visual instance. Wallace Sans and Wallace Sans Light use local fallbacks when unavailable.
 
-Filters, theme, expanded records and scroll position survive ordinary updates, resizing and view changes in the same visual instance. They are not saved across reopening or report bookmarks. Fonts follow the other visuals: **Wallace Sans** throughout and **Wallace Sans Light**, weight 300, for the title. Fonts must be available on the viewing device; Segoe UI, Arial and sans-serif are fallbacks. No font files are embedded or downloaded.
+## Executive
 
-## Executive view
+**Completed** counts distinct submissions with a recorded LM dispatch on or before the as-of date. A dispatch on 12 January 2026 counts in January 2026 even if the plan was in December 2025 or is missing. A December 2025 dispatch stays in 2025 even if it was planned for 2026. Timing against plan does not affect the green count.
 
-Executive provides a larger monthly chart, three compact status counts and percentages, compact site summaries and a short progress/next-year panel. Its counts use a **planned dispatch cohort**; they can legitimately differ from the actual-first operational views described below.
+| Colour | Dispatch group | Date used for the chart |
+| --- | --- | --- |
+| Green | Completed | Actual LM dispatch |
+| Orange | Late – In Progress | Open work more than seven calendar days after the dispatch plan |
+| Blue | In Progress | Open work planned ahead or within seven calendar days of the plan |
 
-### Scope and dates
+For open work, the visual uses the latest best estimate (LBE) of the dispatch date. It uses the initial plan only when LBE is blank. An open dispatch planned for 10 December stays blue through 17 December and turns orange on 18 December.
 
-- Count each nonblank **SubID once**, including repeated product or membership rows.
-- Use **LatestDispatch / LBE planned dispatch** for both the selected year and the chart month. A blank, invalid or conflicting LBE date goes to Review. **There is no initial-plan fallback.**
-- Include only submissions assigned unambiguously to **ABO, ADJ, ADK, AJG, ARDG or SCR**. The exact source name **Abbott Diagnostics Scarborough, Inc.** also maps to SCR; matching ignores case and repeated whitespace. An SCR code and that full name on the same submission are one site association.
-- Other sites, blank sites and multiple distinct site associations stay outside the executive scope. They remain available in Overview and Status review. The executive headline, bars, annual average, site summaries and drilldowns all use the same six-main-site scope.
-- Explicit **Dispatch required = False** is excluded from executive dispatch counts. Blank or unmapped requirement values do not imply False.
-- A completed record remains in its **LBE planned month**, even if its actual dispatch occurred in another month or year. The completed headline therefore describes completion of the selected plan, not actual-year throughput.
+An authority submission, regulatory objective (RO) approval or registration cannot confirm LM dispatch. If the dispatch date is missing but later milestones or terminal or conflicting states suggest work may have progressed, the record goes to **Review**. Future, invalid or conflicting actual dates also go to Review. Missing or conflicting plans require review only when needed to place open work.
 
-### Three chart categories
+### Scope
 
-| Colour / label | Rule |
-| --- | --- |
-| Green — **Completed** | A valid recorded actual dispatch date on or before the as-of date. Includes dispatches completed before or after plan; this is **not an on-time metric**. |
-| Orange — **Late – In Progress** | No confirmed actual dispatch, and the as-of date is more than seven calendar days after LBE. |
-| Blue — **In Progress** | No confirmed actual dispatch, with LBE still ahead or no more than seven calendar days past. |
+- Every identified submission counts once. The monthly bars, status percentages, site summaries, worklists and year average use the same records. The average divides the annual chart total by twelve, including empty months.
+- Executive includes submissions assigned to exactly one of **ABO, ADJ, ADK, AJG, ARDG and SCR**. The full name **Abbott Diagnostics Scarborough, Inc.** and **SCR** represent the same site. Matching ignores case and repeated whitespace.
+- Other, blank and unresolved multiple-site associations stay outside the executive chart. Explicit **Dispatch required = False** is excluded. Blank or unmapped requirement values do not imply False.
+- Select a status, site, month, bar segment or annual total to inspect the matching submissions. Each expanded submission shows its source dates and the date used for the chart. The green figure is the completion count. The annual total includes both completed and open work.
 
-For example, an unconfirmed dispatch planned for 10 December remains In Progress through 17 December and becomes Late – In Progress on 18 December. The seven-day allowance applies to pending dispatches; recorded completed dispatches remain green.
+## Diagnostics
 
-Late – In Progress is a date-based reporting category. A missing update can explain an unconfirmed dispatch; the category does not prove that the physical work is unfinished. Records with later submission/approval evidence or terminal/contradictory states but no actual dispatch are kept in **Review**, rather than automatically inferred as completed or treated as open work. Future actual dispatch dates and conflicting actual dates also remain in Review. Raw evidence is available in record details.
+1. Set **Business unit**, **Year**, **Site** and **Dispatch required**. For example, choose **ID**, **2026**, **ARDG** and **All**.
+2. Choose **View → Diagnostics**. Start with **Completed LM dispatches** to compare confirmed dispatches only. Choose **All chart submissions** to include the open categories and any operational records marked dispatch not required.
+3. **Differences** lists IDs in just one view. The net change is Executive minus Overview. The number of differing IDs can be greater than the net change. Use **Overview only**, **Executive only**, **Both**, **Neither** or **All loaded** to inspect a specific group.
+4. Filter by reason, search by ID or site, sort a heading, or expand an ID for dates, site associations and statuses. **Copy IDs** includes every matching page.
 
-Each status percentage is its distinct submission count divided by the annual chart total, shown to one decimal place (zero when the total is zero).
+Overview’s loaded count splits into chart, outside year, undated and excluded date issues. **Rows without ID** are reported separately because the visual cannot deduplicate them. A future dispatch date may appear as Dispatched in operational Overview. Both completed-only comparisons require an actual dispatch on or before the as-of date.
 
-The dotted **year average** is one constant reference across the chart: the complete filtered annual chart total divided by **12**, including zero months and all three categories. It is not a rolling average or a year-to-date rate.
-
-### Investigate and present
-
-Select the annual total, a chart segment, month total or site figure to inspect its exact submissions. The executive worklist supports search, sortable columns, Copy IDs and expandable date evidence, including the LBE grace-period end. Review opens the records excluded for evidence checks. Status counts and percentages use the same annual chart total. Site summaries include contributing sites only, so fewer than six can appear when filters remove a site.
-
-The narrative panel summarises consolidated dispatch visibility, dashboard development and the next year's focus. Its year follows the selected chart year, so a 2026 view shows a **2027 focus**. It does not assert an improvement in measured delivery performance. Screenshot mode preserves the selected scope and counts; synthetic labels and partial-delivery notices remain visible when applicable.
+Diagnostics compares records delivered to the current visual. It cannot recover rows removed upstream or determine which records a separate historical slide contained. Partial delivery warnings remain visible, including in presentation mode. Diagnostics has no screenshot control.
 
 ## Field mappings
 
@@ -54,9 +45,9 @@ Map raw date columns, not date hierarchies. Source columns do not need renaming.
 | Field role | Source / purpose |
 | --- | --- |
 | SubID | Unique submission identifier; required |
-| OriginalDispatch | Initial planned dispatch; retained in Details and used by operational fallback rules |
-| LatestDispatch | Latest / LBE planned dispatch; required to establish an Executive chart month |
-| ActualDispatch | Recorded actual dispatch date |
+| OriginalDispatch | Initial planned dispatch, used only when open work has a blank LBE |
+| LatestDispatch | LBE planned dispatch date for open work |
+| ActualDispatch | Actual LM dispatch date, required to confirm completion |
 | ActualSubmission | Recorded actual submission; review evidence in Executive, optional inference evidence operationally |
 | ActualApproval | Recorded actual approval; review evidence in Executive, optional inference evidence operationally |
 | Site | Explicit site association; this is not automatically the legal manufacturer |
@@ -73,13 +64,13 @@ The automatic year follows the viewer's local calendar. Select a specific year t
 
 Dates remain calendar dates. ISO strings retain their written date and Power BI Date objects use UTC calendar components. Display formatting does not alter source values. Blank dates show a dash; invalid/conflicting values retain their source evidence in Details.
 
-Business unit, Year and Dispatch required are shared across views. Executive's Site selector uses the six canonical site names, combining SCR and its recognised full-name alias. Overview and Status review use the original site associations. Each view retains its own Site selection when switching views.
+Business unit, Year and Dispatch required are shared across views. Executive's Site selector uses the six canonical site names, combining SCR and its recognised full-name alias. Overview and Status review use the original site associations. The five exact site codes other than SCR carry over between views. Separate SCR or other raw site selections are retained independently. Diagnostics follows the site selector of the view you entered from.
 
 Site and Business unit filtering retain all delivered associations for the selected submission IDs so another membership row cannot hide conflicts. Selecting a site does not reassign an unresolved multi-site submission to that site. Executive subsequently applies its six-main-site rules; the operational views retain all site allocations. Report-level Power BI filters apply before data reaches the visual. Local controls do not cross-filter other report visuals.
 
 ## Operational Overview and Status review
 
-These views retain the existing operational classification, broader site coverage and data checks. They use **actual dispatch first**, unlike Executive's strict LBE cohort. The inference control applies only to these operational views and starts off.
+These views retain the existing operational classification, broader site coverage and data checks. They also use actual dispatch first, with broader site and evidence rules. The inference control applies only to these operational views and starts off.
 
 ### Operational counting rules
 
@@ -126,7 +117,7 @@ Both recorded-status summaries count **submissions**, including the summary grou
 
 ## Screenshot mode
 
-Choose the view, filters and **Theme before entering Screenshot mode**. Executive provides the compact slide layout with the chart, site strip and narrative panel; Overview and Status review retain their operational layouts. The selected theme and the same filtered counts are used. **Escape**, while the visual is focused, or **Exit screenshot mode** returns to the controls.
+Choose the view, filters and **Theme before entering Screenshot mode**. Review counts and diagnostic controls stay off the Executive slide. Executive provides the compact slide layout with the chart, site strip and narrative panel; Overview and Status review retain their operational layouts. The selected theme and the same filtered counts are used. **Escape**, while the visual is focused, or **Exit screenshot mode** returns to the controls.
 
 Executive is designed to fit a widescreen presentation frame. Review the final capture at its intended slide size. Screenshot mode does not change Power BI's platform export support. The demo and published preview images use synthetic data only.
 
@@ -140,6 +131,6 @@ From generated **roadmap-2026/**, run **npm test**, **npx tsc --noEmit**, **npx 
 
 Package from **roadmap/roadmap-2026/** using **npm run package -- --no-stats**. Extract the PBIVIZ into **roadmap/package-check/**, then run **node roadmap-browser-run.cjs --package** from **roadmap/** to test the actual packaged plugin. Locally, **ROADMAP_BROWSER_CHANNEL=msedge** selects installed Edge.
 
-Checks cover strict LBE scope, seven-day boundaries, confirmed completion, six-site allocation/Scarborough aliases, distinct-count reconciliation, review evidence, exact drilldowns, the full-year average, source/packaged rendering, Light/Dark themes and responsive screenshot layouts. Existing checks continue covering operational classifications, year/reference-day separation, coverage, filters, sorting/copy/details, focus/scroll retention, partial/empty data and volume.
+Checks cover actual dispatch dates, blank-LBE fallback, submission-level diagnostics, seven-day boundaries, confirmed completion, six-site allocation/Scarborough aliases, distinct-count reconciliation, review evidence, exact drilldowns, the full-year average, source/packaged rendering, Light/Dark themes and responsive screenshot layouts. Existing checks continue covering operational classifications, year/reference-day separation, coverage, filters, sorting/copy/details, focus/scroll retention, partial/empty data and volume.
 
-Ordinary pushes and manual runs build and test artifacts. Publication requires either a manual run with **publish** enabled or a push whose commit message contains the exact version-specific marker **[publish roadmap-v1.6.0]**. Publication stages a draft and verifies uploaded bytes before making the preview public. A new version is required; existing public releases are never modified. Power BI Desktop/Service import and tenant-specific compatibility still require verification in the target environment.
+Ordinary pushes and manual runs build and test artifacts. Publication requires either a manual run with **publish** enabled or a push whose commit message contains the exact version-specific marker **[publish roadmap-v1.7.0]**. Publication stages a draft and verifies uploaded bytes before making the preview public. A new version is required; existing public releases are never modified. Power BI Desktop/Service import and tenant-specific compatibility still require verification in the target environment.

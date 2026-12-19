@@ -22,6 +22,20 @@ function reconciles(summary) {
  assert.equal(summary.coverage.loadedDistinct,summary.coverage.scopedDistinct+summary.scopedOutSiteCount);
  assert.equal(new Set(summary.allRecords.map(record=>record.id)).size,summary.allRecords.length);
  assert.equal(summary.completed,summary.totals[0]);
+ for(const item of summary.records){
+  assert.equal(new Date(item.reportingDay).getUTCFullYear(),summary.year);
+  assert.equal(new Date(item.reportingDay).getUTCMonth(),item.month);
+  assert.equal(item.reportingDay,item.dates[item.reportingField].day);
+  if(item.category===0){
+   assert.equal(item.reportingField,'ActualDispatch');
+   assert.ok(item.actualDispatchDay<=summary.today);
+  }else{
+   assert.equal(item.dates.ActualDispatch.kind,'blank');
+   assert.equal(item.reportingField,item.planField);
+   assert.equal(item.reportingDay,item.planDay);
+   assert.equal(item.category,summary.today>item.graceEndDay?1:2);
+  }
+ }
 }
 
 // Pending day seven stays In Progress; day eight becomes Late – In Progress.
@@ -49,47 +63,116 @@ assert.equal(boundaries.graceDays,7);
 assert.equal(boundaries.planBasisLabel,'LBE planned dispatch');
 reconciles(boundaries);
 
-// A planned cohort is independent of the actual-first operational chart.
+// Actual LM dispatches follow the actual year and month, even across a plan boundary.
 const yearRows=[
  record('completed-prior-year',{LatestDispatch:'2026-01-03',ActualDispatch:'2025-12-28'}),
  record('prior-plan-current-actual',{LatestDispatch:'2025-12-30',ActualDispatch:'2026-01-03'}),
  record('future-plan',{LatestDispatch:'2027-01-02'}),
  record('cross-month',{LatestDispatch:'2026-02-28',ActualDispatch:'2026-03-05'}),
- record('future-actual',{ActualDispatch:'2026-12-19'})
+ record('future-actual',{ActualDispatch:'2026-12-19'}),
+ record('unplanned-actual',{LatestDispatch:null,ActualDispatch:'2026-06-18'}),
+ record('future-year-actual',{ActualDispatch:'2027-01-01',LatestDispatch:null}),
+ record('old-actual-no-plan',{ActualDispatch:'2025-11-24',LatestDispatch:null})
 ];
 const operational=base(yearRows),before=JSON.stringify(operational),yearModel=summarizeExecutive(operational);
 assert.equal(JSON.stringify(operational),before,'executive summary must not mutate operational records or arrays');
-assert.deepEqual(ids(yearModel.records),['completed-prior-year','cross-month']);
-assert.equal(byId(yearModel,'completed-prior-year').month,0);
-assert.equal(byId(yearModel,'cross-month').month,1);
+assert.deepEqual(ids(yearModel.records),['cross-month','prior-plan-current-actual','unplanned-actual']);
+assert.equal(byId(yearModel,'completed-prior-year').executiveCoverageBucket,'outsideYear');
+assert.equal(byId(yearModel,'prior-plan-current-actual').month,0);
+assert.equal(byId(yearModel,'cross-month').month,2);
 assert.equal(byId(yearModel,'cross-month').sourceMonth,2);
-assert.equal(yearModel.outsideYearCount,2);
+assert.equal(byId(yearModel,'unplanned-actual').month,5);
+assert.equal(byId(yearModel,'unplanned-actual').graceEndDay,null);
+assert.equal(byId(yearModel,'unplanned-actual').actualAfterGrace,null);
+assert.deepEqual(ids(yearModel.outsideYearRecords),['completed-prior-year','future-plan','old-actual-no-plan']);
 assert.deepEqual(plain(byId(yearModel,'future-actual').reviewReasonCodes),['future-actual-dispatch']);
+assert.deepEqual(plain(byId(yearModel,'future-year-actual').reviewReasonCodes),['future-actual-dispatch']);
+const previous=model(yearRows,{year:2025});
+assert.deepEqual(ids(previous.records),['completed-prior-year','old-actual-no-plan']);
+assert.equal(previous.months[11][0],1);
+reconciles(previous);
 reconciles(yearModel);
 
-// Strict LBE never falls back to initial; invalid/conflicting evidence is retained.
+// Actual dispatch survives bad planning evidence. Neither an invalid LBE nor
+// an invalid actual can be replaced by a lower-priority date for open work.
 const plans=model([
  record('missing-lbe',{LatestDispatch:null,OriginalDispatch:'2026-06-01',ActualDispatch:'2026-06-01'}),
+ record('completed-bad-plan',{LatestDispatch:'not a date',ActualDispatch:'2026-06-02'}),
+ record('completed-conflicting-plan',{LatestDispatch:'2026-07-01',ActualDispatch:'2026-06-03'}),
+ record('completed-conflicting-plan',{LatestDispatch:'2026-04-01',ActualDispatch:'2026-06-03'}),
  record('invalid-lbe',{LatestDispatch:'not a date',OriginalDispatch:'2026-06-01'}),
- record('conflict-lbe',{LatestDispatch:'2026-06-01'}),
- record('conflict-lbe',{LatestDispatch:'2026-06-02'}),
+ record('conflict-lbe',{LatestDispatch:'2026-06-01',OriginalDispatch:'2026-06-01'}),
+ record('conflict-lbe',{LatestDispatch:'2026-06-02',OriginalDispatch:'2026-06-01'}),
  record('invalid-actual',{ActualDispatch:'not a date'}),
  record('conflict-actual',{ActualDispatch:'2026-12-11'}),
  record('conflict-actual',{ActualDispatch:'2026-12-12'}),
  record('same-day-duplicates',{ActualDispatch:'2026-12-10'}),
  record('same-day-duplicates',{ActualDispatch:'2026-12-10'})
 ]);
-assert.equal(plans.total,1);assert.equal(plans.reviewCount,5);assert.equal(plans.coverage.loadedDistinct,6);
+assert.deepEqual(ids(plans.records),['completed-bad-plan','completed-conflicting-plan','missing-lbe','same-day-duplicates']);
+assert.equal(plans.completed,4);assert.equal(plans.reviewCount,4);assert.equal(plans.coverage.loadedDistinct,8);
 assert.equal(byId(plans,'missing-lbe').planDay,null);
 assert.equal(byId(plans,'missing-lbe').originalDispatchDay,day('2026-06-01'));
+assert.equal(byId(plans,'completed-conflicting-plan').dates.LatestDispatch.kind,'issue');
+assert.equal(byId(plans,'completed-bad-plan').planDay,null);
+assert.equal(byId(plans,'invalid-lbe').reportingDay,null);
+assert.equal(byId(plans,'conflict-actual').reportingField,null);
 assert.deepEqual(plain(byId(plans,'conflict-lbe').dateValues.LatestDispatch),['2026-06-01','2026-06-02']);
 assert.ok(byId(plans,'invalid-actual').reviewReasons[0].includes('invalid or conflicting'));
-const differing=[record('baseline',{OriginalDispatch:'2026-01-01',LatestDispatch:'2026-02-01',ActualDispatch:'2026-01-20'})];
+const differing=[record('baseline',{OriginalDispatch:'2026-01-01',LatestDispatch:'2026-02-01',ActualDispatch:'2026-03-20'})];
 assert.equal(model(differing).onTime,1);
 assert.equal(model(differing,{baseline:'original'}).completed,1);
 assert.equal(model(differing,{baseline:'original'}).records[0].actualAfterGrace,true);
-assert.equal(model(differing,{baseline:'original'}).records[0].month,0);
+assert.equal(model(differing,{baseline:'original'}).records[0].month,2);
 reconciles(plans);
+
+// Only a blank LBE permits the initial date to supply the open dispatch month.
+const openPlans=[
+ record('fallback-day7',{LatestDispatch:null,OriginalDispatch:'2026-12-11'}),
+ record('fallback-day8',{LatestDispatch:'',OriginalDispatch:'2026-12-10'}),
+ record('prefer-lbe',{LatestDispatch:'2026-11-18',OriginalDispatch:'2025-10-19'}),
+ record('old-fallback',{LatestDispatch:null,OriginalDispatch:'2025-12-29'}),
+ record('invalid-fallback',{LatestDispatch:null,OriginalDispatch:'2026-02-30'}),
+ record('missing-both',{LatestDispatch:null,OriginalDispatch:null}),
+ record('lbe-only',{LatestDispatch:'2026-12-19'})
+];
+const open=model(openPlans);
+assert.deepEqual(plain(open.totals),[0,2,2]);
+assert.equal(byId(open,'fallback-day7').reportingField,'OriginalDispatch');
+assert.equal(byId(open,'fallback-day7').graceEndDay,today);
+assert.equal(byId(open,'fallback-day7').category,2);
+assert.equal(byId(open,'fallback-day8').category,1);
+assert.equal(byId(open,'prefer-lbe').reportingField,'LatestDispatch');
+assert.equal(byId(open,'prefer-lbe').month,10);
+assert.equal(byId(open,'old-fallback').executiveCoverageBucket,'outsideYear');
+assert.deepEqual(plain(byId(open,'invalid-fallback').reviewReasonCodes),['plan-date-issue']);
+assert.deepEqual(plain(byId(open,'missing-both').reviewReasonCodes),['missing-plan']);
+const original=model(openPlans,{baseline:'original'});
+assert.deepEqual(ids(original.records),['fallback-day7','fallback-day8']);
+assert.equal(byId(original,'prefer-lbe').executiveCoverageBucket,'outsideYear');
+assert.equal(byId(original,'lbe-only').executiveCoverageBucket,'review');
+reconciles(open);reconciles(original);
+
+// With a shared eligible site and no contradictory evidence, the source
+// Overview and Executive should now agree on the IDs and calendar buckets.
+const joined=[
+ record('one',{Site:'ARDG',BusinessUnit:'ID',ActualDispatch:'2026-03-16',LatestDispatch:null}),
+ record(' one ',{Site:'ARDG',BusinessUnit:'ID',ActualDispatch:'2026-03-16',LatestDispatch:null}),
+ record('two',{Site:'ARDG',BusinessUnit:'ID',ActualDispatch:'2026-03-18',LatestDispatch:'2025-12-01'}),
+ record('three',{Site:'ARDG',BusinessUnit:'ID',ActualDispatch:'2025-12-31',LatestDispatch:'2026-03-10'}),
+ record('four',{Site:'ARDG',BusinessUnit:'ID',LatestDispatch:null,OriginalDispatch:'2026-12-12'}),
+ record('five',{Site:'ARDG',BusinessUnit:'ID',LatestDispatch:null}),
+ record('six',{Site:'ARDG',BusinessUnit:'ID',LatestDispatch:'2026-11-18'})
+];
+const filtered=base(joined,{site:'site:ARDG',unit:'ID'}),aligned=summarizeExecutive(filtered);
+assert.deepEqual(ids(aligned.records),ids(filtered.records));
+assert.deepEqual(plain(aligned.totals),[2,1,1]);
+assert.equal(aligned.completed,filtered.totals[0]);
+assert.equal(aligned.sites[0].months[2][0],2);
+assert.equal(aligned.reviewCount,1);
+assert.deepEqual(ids(aligned.outsideYearRecords),['three']);
+assert.deepEqual(plain(aligned.months.map(month=>month.reduce((a,b)=>a+b,0))),plain(filtered.months.map(month=>month.reduce((a,b)=>a+b,0))));
+reconciles(aligned);
 
 // Later milestone/state evidence cannot manufacture dispatch or prove unfinished work.
 const evidenceRows=[
@@ -119,12 +202,14 @@ reconciles(evidence);
 const requirements=model([
  record('false',{DispatchRequired:false,ActualDispatch:'invalid'}),
  record('false-text',{DispatchRequired:' FALSE ',LatestDispatch:null}),
+ record('false-current-actual',{DispatchRequired:false,ActualDispatch:'2026-01-11',LatestDispatch:'2025-12-31'}),
+ record('false-old-actual',{DispatchRequired:false,ActualDispatch:'2025-12-31',LatestDispatch:'2026-01-11'}),
  record('blank',{DispatchRequired:null}),
  record('invalid',{DispatchRequired:'yes'}),
  record('conflict',{DispatchRequired:true}),
  record('conflict',{DispatchRequired:false})
 ]);
-assert.equal(requirements.notRequiredCount,2);assert.equal(requirements.total,3);
+assert.equal(requirements.notRequiredCount,4);assert.equal(requirements.total,3);
 assert.equal(requirements.notRequiredInYearCount,1);
 assert.equal(byId(requirements,'conflict').dispatchRequired.kind,'conflict');
 const unmapped=model([record('unmapped')],{mappedRoles:['SubID','LatestDispatch','Site']});
@@ -226,4 +311,4 @@ const duplicatedBase=base([record('unexpected-duplicate')]);duplicatedBase.allRe
 const duplicateSummary=summarizeExecutive(duplicatedBase);
 assert.equal(duplicateSummary.coverage.loadedDistinct,1);assert.equal(duplicateSummary.reviewCount,1);reconciles(duplicateSummary);
 const empty=model([]);assert.equal(empty.total,0);assert.equal(empty.siteCount,0);reconciles(empty);
-console.log('PASS: strict LBE six-site cohort; pending day-seven/day-eight boundaries; all recorded dispatches Completed; retained timing evidence and review; no milestone inference; distinct IDs; exact site aliases and off-scope allocation; shared filters; complete count reconciliation.');
+console.log('PASS: actual LM dispatch year and month, blank-LBE initial fallback, day-seven/day-eight boundaries, six-site scope, retained review evidence, no milestone inference, distinct IDs, site aliases, shared filters and count reconciliation.');

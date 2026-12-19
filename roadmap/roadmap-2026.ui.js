@@ -2,9 +2,11 @@ import {summarize,viewingDay,categories,selectStatusReview,formatDay,dateRoles} 
 import {summarizeExecutive,executiveSiteFilterKey,executiveSiteOptions,filterExecutiveSiteRows} from './roadmap-executive.logic.js';
 import {renderExecutive} from './roadmap-executive.ui.js';
 import {renderExecutiveReview} from './roadmap-executive-review.ui.js';
+import {renderDispatchDiagnostics} from './roadmap-diagnostics.ui.js';
 import * as dispatchUI from '../shared/dispatch-required.js';
 const dispatchOptions=(dispatchUI.default||dispatchUI).options;
 const dispatchLabel=value=>dispatchOptions.find(item=>item.key===value)?.label||'All';
+const sharedSiteCode=key=>/^site:(ABO|ADJ|ADK|AJG|ARDG)$/.test(key);
 const colours=['#23845b','#2875d9','#c36a12','#8159bd','#6b7280'],months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,String(v));return e;};
@@ -55,28 +57,59 @@ function restoreView(root,snapshot){
 export function render(root,rows,options={}){const snapshot=captureView(root);try{const result=renderContents(root,rows,options);paintRenderedTheme(root);return result;}finally{restoreView(root,snapshot);}}
 function renderContents(root,rows,{now=new Date(),notice='',synthetic=false,includeInferred=false,onInference=()=>{},businessUnit='ID',onBusinessUnit=()=>{},expanded=new Set(),onExpansion=()=>{},mappedRoles=undefined,dispatchRequired='all',onDispatchRequired=()=>{},year=null,site='*',onYear=null,onSite=null}={}){
  const review=root._statusReview||(root._statusReview={view:'executive',scope:'all',site:'*',month:'*',category:'*',subStatus:'*',roStatus:'*',query:'',page:0,worklistOpen:false,sort:{column:'id',direction:'asc'}});
- const isExecutive=review.view==='executive';
- if(isExecutive&&root._executiveSiteFilter===undefined)root._executiveSiteFilter=executiveSiteFilterKey(site);
- const selectedSite=isExecutive?root._executiveSiteFilter:site;
- const allSites=summarize(rows,viewingDay(now),includeInferred,businessUnit,{mappedRoles,dispatchRequired,year,site:isExecutive?'*':site});
- const r=isExecutive&&selectedSite!=='*'?summarize(filterExecutiveSiteRows(rows,selectedSite),viewingDay(now),includeInferred,businessUnit,{mappedRoles,dispatchRequired,year,site:'*'}):allSites;
- if(isExecutive){r.siteFilter=selectedSite;r.siteOptions=executiveSiteOptions(allSites);}
+ const isExecutive=review.view==='executive',isDiagnostics=review.view==='diagnostics';
+ // Use the entry view's selector in Diagnostics. A combined Scarborough
+ // selection and a single raw spelling are deliberately different scopes.
+ const canonicalSites=isExecutive||(isDiagnostics&&root._diagnosticsFromExecutive);
+ if(canonicalSites&&root._executiveSiteFilter===undefined)root._executiveSiteFilter=executiveSiteFilterKey(site);
+ const selectedSite=canonicalSites?root._executiveSiteFilter:site;
+ const allSites=summarize(rows,viewingDay(now),includeInferred,businessUnit,{mappedRoles,dispatchRequired,year,site:canonicalSites?'*':site});
+ const r=canonicalSites&&selectedSite!=='*'?summarize(filterExecutiveSiteRows(rows,selectedSite),viewingDay(now),includeInferred,businessUnit,{mappedRoles,dispatchRequired,year,site:'*'}):allSites;
+ if(canonicalSites){r.siteFilter=selectedSite;r.siteOptions=executiveSiteOptions(allSites);r.years=allSites.years;r.units=allSites.units;}
+ const deliveryNotice=notice;
+ if((isExecutive||isDiagnostics)&&mappedRoles&&!mappedRoles.includes('ActualDispatch')&&mappedRoles.includes('SubID')){
+  notice=[notice,'Map ActualDispatch to the actual LM dispatch date to confirm completions.'].filter(Boolean).join(' ');
+ }
  root._roadmapTheme=root._roadmapTheme==='light'?'light':'dark';root.replaceChildren();root.className='roadmap2026 roadmap-theme-'+root._roadmapTheme;root.setAttribute('data-theme',root._roadmapTheme);
- const opts={now,notice,synthetic,includeInferred,onInference,businessUnit,onBusinessUnit,expanded,onExpansion,mappedRoles,dispatchRequired,onDispatchRequired,year,site,onYear,onSite};const redraw=()=>render(root,rows,opts);
+ const opts={now,notice:deliveryNotice,synthetic,includeInferred,onInference,businessUnit,onBusinessUnit,expanded,onExpansion,mappedRoles,dispatchRequired,onDispatchRequired,year,site,onYear,onSite};const redraw=()=>render(root,rows,opts);
  review.expandedRows=review.expandedRows||new Set();if(review.month===undefined)review.month='*';if(review.category===undefined)review.category='*';
- if(root._slide)return review.view==='executive'?executiveView(root,r,{...opts,site:selectedSite},redraw,true):review.view==='status'?statusSlide(root,r,opts,review,redraw):roadSlide(root,r,opts,redraw);root.onkeydown=null;
+ if(root._slide)return review.view==='executive'?executiveView(root,r,{...opts,notice,site:selectedSite},redraw,true):review.view==='status'?statusSlide(root,r,opts,review,redraw):roadSlide(root,r,opts,redraw);root.onkeydown=null;
  const drill=(selection={})=>{Object.assign(review,{worklistOpen:true,scope:'all',month:'*',category:'*',site:'*',subStatus:'*',roStatus:'*',query:'',page:0},selection);redraw();};
- const header=el('header'),title=el('div'),actions=el('div');actions.className='header-actions';title.append(el('h1',r.year+' Roadmap'),el('p','As of '+formatDay(viewingDay(now))));header.append(title);themeControl(actions,root,redraw);slideButton(actions,redraw,root);header.append(actions);root.append(header);
+ const header=el('header'),title=el('div'),actions=el('div');actions.className='header-actions';title.append(el('h1',r.year+' Roadmap'),el('p','As of '+formatDay(viewingDay(now))));header.append(title);themeControl(actions,root,redraw);if(!isDiagnostics)slideButton(actions,redraw,root);header.append(actions);root.append(header);
  if(synthetic){const label=el('small','Synthetic example data');label.className='synthetic-label';root.append(label);}if(notice){const n=el('p',notice);n.className='notice';n.setAttribute('role','status');root.append(n);}
  const controls=el('div');controls.className='controls shared-controls';
  const units=r.units.map(u=>({key:JSON.stringify(u),label:u===null?'Unassigned':u}));reviewSelect(controls,{label:'Business unit',value:businessUnit==='*'?'*':JSON.stringify(businessUnit),options:units,all:true,onChange:value=>{resetDrill();onBusinessUnit(value==='*'?'*':JSON.parse(value));}});
- const resetDrill=()=>{Object.assign(review,{month:'*',category:'*',site:'*',page:0});root._executiveReview=null;};
+ const resetDrill=()=>{Object.assign(review,{month:'*',category:'*',site:'*',page:0});root._executiveReview=null;root._dispatchDiagnostics=null;};
  reviewSelect(controls,{label:'Year',value:year===null||year===undefined?'':String(year),options:[{key:'',label:'Current year ('+now.getFullYear()+')'},...(r.years||[r.year]).map(y=>({key:String(y),label:String(y)}))],onChange:value=>{resetDrill();opts.year=value===''?null:Number(value);if(onYear)onYear(opts.year);else redraw();}});
- reviewSelect(controls,{label:'Site',value:selectedSite,options:r.siteOptions||r.sites,all:true,onChange:value=>{resetDrill();if(isExecutive){root._executiveSiteFilter=executiveSiteFilterKey(value);redraw();}else{opts.site=value;if(onSite)onSite(value);else redraw();}}});
+ reviewSelect(controls,{label:'Site',value:selectedSite,options:r.siteOptions||r.sites,all:true,onChange:value=>{
+  resetDrill();
+  // The operational SCR selector is intentionally a raw name, while Executive
+  // combines aliases. Carry a code between views only for equivalent choices.
+  const other=canonicalSites?site:root._executiveSiteFilter;
+  const sync=sharedSiteCode(value)||(value==='*'&&sharedSiteCode(other));
+  if(canonicalSites||sync)root._executiveSiteFilter=executiveSiteFilterKey(value);
+  if(!canonicalSites||sync){opts.site=value;if(onSite){onSite(value);return;}}
+  redraw();
+ }});
  reviewSelect(controls,{label:'Dispatch required',value:dispatchRequired,options:dispatchOptions,onChange:value=>{resetDrill();onDispatchRequired(value);}});
  const labelCheck=el('label'),check=el('input');labelCheck.className='inference-control';check.type='checkbox';check.checked=includeInferred;check.setAttribute('aria-label','Include inferred dispatches');check.onchange=()=>{resetDrill();onInference(check.checked);};labelCheck.append(check,document.createTextNode('Include inferred dispatches'));controls.append(labelCheck);
- reviewSelect(controls,{label:'View',value:review.view,options:[{key:'executive',label:'Executive'},{key:'overview',label:'Overview'},{key:'status',label:'Status review'}],onChange:value=>{review.view=value;redraw();}});root.append(controls);
- if(review.view==='executive'){title.remove();labelCheck.hidden=true;return executiveView(root,r,{...opts,site:selectedSite},redraw,false);}
+ reviewSelect(controls,{label:'View',value:review.view,options:[{key:'executive',label:'Executive'},{key:'overview',label:'Overview'},{key:'status',label:'Status review'},{key:'diagnostics',label:'Diagnostics'}],onChange:value=>{
+  if(value==='diagnostics'){root._diagnosticsFromExecutive=isExecutive;root._dispatchDiagnostics=null;}
+  review.view=value;redraw();
+ }});root.append(controls);
+ if(isDiagnostics){
+  labelCheck.hidden=true;
+  // Reproduce each view's membership test for the shared site codes. A case
+  // variant can enter the canonical selection but miss the raw Overview filter.
+  const sharedCode=sharedSiteCode(selectedSite);
+  const compare=(data,key)=>summarize(data,r.today,includeInferred,businessUnit,{mappedRoles,dispatchRequired,year:r.year,site:key});
+  const overview=sharedCode&&canonicalSites?compare(rows,selectedSite):r;
+  const executiveBase=sharedCode&&!canonicalSites?compare(filterExecutiveSiteRows(rows,selectedSite),'*'):r;
+  const summary=summarizeExecutive(executiveBase);
+  renderDispatchDiagnostics(root,overview,summary,root._dispatchDiagnostics||(root._dispatchDiagnostics={}),redraw);
+  return summary;
+ }
+ if(review.view==='executive'){title.remove();labelCheck.hidden=true;return executiveView(root,r,{...opts,notice,site:selectedSite},redraw,false);}
  coverage(root,r,drill);
  if(review.view==='status'){statusReview(root,r,review,redraw);definitions(root);return r;}
  const main=el('section');main.className='overview-chart';main.setAttribute('aria-label','Dispatch overview');root.append(main);const heading=el('div');heading.className='chart-heading';heading.append(el('h2','Monthly dispatch outlook'));const inspect=el('button','Review Unconfirmed ('+r.totals[2]+')');inspect.className='reviewShortcut';inspect.onclick=()=>drill({scope:'unconfirmed'});heading.append(inspect);main.append(heading);
@@ -110,9 +143,9 @@ function executiveView(root,r,o,redraw,screenshot){
  if(!screenshot){
   renderExecutiveReview(root,summary,state,redraw);
   const explanation=el('details');explanation.className='executive-definitions';explanation.setAttribute('data-disclosure','executive-definitions');explanation.append(el('summary','How counts work'));
-  const content=el('div');content.append(el('p','Completed: recorded actual dispatch, whether completed before or after LBE. Late – In Progress: no confirmed dispatch more than seven calendar days after LBE. In Progress: no confirmed dispatch within that period or still planned ahead.'));
-  content.append(el('p','The chart uses LBE planned dispatch month and counts each submission once. Headline, monthly bars and site totals use the same six-site scope: ABO, ADJ, ADK, AJG, ARDG and SCR. Other or unresolved site associations remain available in Overview and Status review.'));
-  content.append(el('p','Records without a usable LBE date, conflicting dates, future actual dates or contradictory completion evidence remain in Review. Dispatch not required is excluded. No initial-plan fallback or inferred completion is used.'));
+  const content=el('div');content.append(el('p','Completed counts each submission once in its actual LM dispatch month, even if its plan is missing or in another year. An authority submission, RO approval or registration cannot confirm LM dispatch.'));
+  content.append(el('p','Open work uses the LBE dispatch date, or the initial plan when LBE is blank. It stays In Progress through day seven after plan and becomes Late – In Progress on day eight.'));
+  content.append(el('p','The chart includes ABO, ADJ, ADK, AJG, ARDG and SCR. Dispatch not required and unresolved site assignments are excluded. Open Diagnostics to inspect differences, missing dates and conflicting evidence.'));
   explanation.append(content);root.append(explanation);
  }
  return summary;
