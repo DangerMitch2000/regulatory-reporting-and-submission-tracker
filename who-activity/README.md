@@ -1,8 +1,8 @@
-# Submissions & Approvals 1.2.0
+# Submissions & Approvals 1.2.1
 
-Compare submissions and RO approvals across two calendar years using **Actual**, **Initial plan**, or **LBE plan** dates. LBE means Latest Best Estimate for both submissions and approvals. Previously named WHO Submissions & Approvals; version 1.2.0 keeps the same visual identity and remaining field mappings so it replaces the earlier visual on import. The visual opens on **Actuals**, **Commercial region = WHO**, **Business unit = ID**, the six standard sites and unassigned sites. Country and current-state filters default to All. Years default to the previous and current calendar years; Actuals use year-to-date activity, while plan views cover the full selected years.
+Compare submissions and RO approvals across two calendar years using **Actual**, **Initial plan**, or **LBE plan** dates. LBE means Latest Best Estimate for both submissions and approvals. Previously named WHO Submissions & Approvals; version 1.2.1 keeps the same visual identity and remaining field mappings so it replaces the earlier visual on import. The visual opens on **Actuals**, **Commercial region = WHO**, **Business unit = ID**, the six standard sites and unassigned sites. Country and current-state filters default to All. Years default to the previous and current calendar years; Actuals use year-to-date activity, while plan views cover the full selected years.
 
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/who-activity-v1.2.0/submissions-approvals-1.2.0.0.pbiviz) · [Interactive demo with fictional data](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/who-activity/preview.html) · [All visuals](../README.md)
+[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/who-activity-v1.2.1/submissions-approvals-1.2.1.0.pbiviz) · [Interactive demo with fictional data](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/who-activity/preview.html) · [All visuals](../README.md)
 
 ## Executive slide
 
@@ -10,9 +10,10 @@ Choose the filters and **Date basis**, then select **Screenshot mode**. For a di
 
 - The two columns share one site or commercial region label per row and a common bar scale. The later year appears first in teal. The earlier year appears in blue. Full calendar year and YTD figures represent different periods. Each metric retains its own denominator.
 - The summary compares distinct submissions and distinct RO approvals. The later year's busiest months use the selected date for each metric. Tied peaks show both months or the number of months tied.
-- The percentage shows the leading two named groups' share of all RO approvals in the later year. If no approvals exist, it uses submissions. Only named groups compete for the ranking. The denominator includes the entire filtered total, including unassigned and multiple assignments. With only two eligible groups or a tie for second place, the single leader is used if unique. Ambiguous rankings and partial results do not generate a percentage.
-- SCR shortens the full Scarborough label for display. If a separate SCR group also exists, the full name appears as Scarborough to distinguish the groups. No source assignments change.
-- Use a wide 16:9 panel for six sites and the two assignment rows. Larger lists remain scrollable. Long filter lists appear as **Filters applied** with the selection on hover. The reference date is the previous calendar day. Partial-data and required-field warnings stay visible.
+- The percentage shows the leading two named groups' share of all RO approvals in the later year. If no approvals exist, it uses submissions. Only the displayed named groups compete for the ranking. The denominator includes the entire filtered total, including unassigned and multiple assignments. With only two eligible groups or a tie for second place, the single leader is used if unique. Ambiguous rankings and partial results do not generate a percentage.
+- **Confirmed site assignments** shows activity at ABO, ADJ, ADK, AJG, ARDG and SCR. The full Scarborough name and SCR share one row if both groups are selected. The chart uses only the main sites with activity. A record with multiple site assignments never goes to an individual site.
+- The headline totals, their record lists and busiest months include every selected record with a usable milestone. The six site bars can sum to less than the headline. Switch to Interactive mode to inspect records with missing, multiple or other site assignments. Commercial region grouping is unchanged.
+- Use a wide 16:9 panel for the six main sites. Larger lists remain scrollable. Long filter lists appear as **Filters applied** with the selection on hover. The reference date is the previous calendar day. Partial-data and required-field warnings stay visible.
 - Select any total or bar to open its records. Press Escape or hover over the heading and select **Interactive mode** to return to the filters and data checks.
 
 ## Install and map fields

@@ -162,6 +162,8 @@
 .who-exec-head{padding:.68em 0;border-bottom:1px solid var(--who-border)}
 .who-exec-head h2{font-size:1.16em}
 .who-exec-legend{display:grid;gap:.22em}
+.who-exec-legend h2{font-size:1em;line-height:1.12;overflow-wrap:anywhere}
+.who-exec-rows .who-empty{flex:1;min-height:4em}
 .who-exec-legend .who-legend-item{font-size:.87em;color:var(--who-muted)}
 .who-exec-legend .who-legend-item i{border-radius:1px;width:1em;height:.65em}
 .who-exec-total{display:grid;grid-template-columns:auto 1fr;gap:.1em .75em;align-items:baseline}

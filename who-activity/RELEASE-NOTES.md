@@ -1,9 +1,7 @@
-# Submissions & Approvals 1.2.0
+# Submissions & Approvals 1.2.1
 
-**Screenshot mode now fits a widescreen executive slide.** Choose the region, business unit, years and date basis in the interactive view, then select **Screenshot mode**.
+**Screenshot mode** now shows only confirmed assignments to the six main sites. Each active site has one row. The site chart uses the short SCR label without a footer explanation.
 
-- See both years of submissions and RO approvals side by side, with a single label for each site or region. SCR stands for Scarborough.
-- The highlights show the later year's busiest months and the leading sites' or regions' share of activity. Each highlight follows the selected filters. Planned dates are labelled separately from actuals.
-- Select a total or bar to inspect the records. Press Escape or hover over the title and select **Interactive mode** to return.
+Headline totals and monthly highlights still include all selected activity. The chart can therefore sum to less than the headline. Select a total or switch to **Interactive mode** to inspect the full list, including submissions and approvals with missing or multiple site assignments.
 
-This update preserves the existing field mappings, visual identity, filters and counting rules. Import the package in Power BI Desktop and confirm replacement. The public preview and demo use fictional data. The layout supports manual slide capture. Native Power BI export support is unchanged.
+This update preserves all field mappings, counting rules, filters and commercial region charts. Import the package into Power BI Desktop and confirm replacement. The preview and demo use fictional data.

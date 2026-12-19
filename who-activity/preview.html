@@ -162,6 +162,8 @@
 .who-exec-head{padding:.68em 0;border-bottom:1px solid var(--who-border)}
 .who-exec-head h2{font-size:1.16em}
 .who-exec-legend{display:grid;gap:.22em}
+.who-exec-legend h2{font-size:1em;line-height:1.12;overflow-wrap:anywhere}
+.who-exec-rows .who-empty{flex:1;min-height:4em}
 .who-exec-legend .who-legend-item{font-size:.87em;color:var(--who-muted)}
 .who-exec-legend .who-legend-item i{border-radius:1px;width:1em;height:.65em}
 .who-exec-total{display:grid;grid-template-columns:auto 1fr;gap:.1em .75em;align-items:baseline}
@@ -568,9 +570,32 @@ const niceMaximum = value => {
   return multiple * power * 4;
 };
 
+// Start with groups whose IDs have already been assigned exactly once.
+// Keep totals, peak months and operational rows independent of the slide.
+function confirmedSiteGroups(groups) {
+  const sites = new Map(DEFAULT_SITES.map(label => [label.toLowerCase(), label]));
+  sites.set('scr', DEFAULT_SITES[5]);
+  const rows = new Map();
+  for (const group of groups) {
+    if (!group.key.startsWith('site:value:')) continue;
+    const site = sites.get(group.label.toLowerCase());
+    if (!site) continue;
+    if (!rows.has(site)) {
+      rows.set(site, {key: group.key, label: site === DEFAULT_SITES[5] ? 'SCR' : site,
+        sourceKeys: [], submissions: [0,0], approvals: [0,0]});
+    }
+    const row = rows.get(site);
+    row.sourceKeys.push(group.key);
+    for (const metric of ['submissions', 'approvals']) {
+      group[metric].forEach((value,i) => { row[metric][i] += value; });
+    }
+  }
+  return DEFAULT_SITES.map(site => rows.get(site)).filter(Boolean);
+}
+
 // The slide uses the already filtered, distinct milestone events. Never
 // compare an approval numerator against a submission denominator.
-function executiveHighlights(result, shortLabel) {
+function executiveHighlights(result, groups) {
   const highlights = [], year = result.years[1];
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const actual = result.dateBasis === 'actual';
@@ -588,14 +613,14 @@ function executiveHighlights(result, shortLabel) {
   }
   const metric = result.totals.approvals[1] ? 'approvals' : 'submissions';
   const total = result.totals[metric][1];
-  const ranked = result.groups.filter(g => g.key.includes(':value:') && g[metric][1] > 0)
+  const ranked = groups.filter(g => g.key.includes(':value:') && g[metric][1] > 0)
     .sort((a,b) => b[metric][1] - a[metric][1]);
   // Use only named groups. Don't break a tie at the edge of the ranking.
   if (ranked.length >= 2 && total) {
     const size = ranked.length > 2 && ranked[1][metric][1] > ranked[2][metric][1] ? 2 : 1;
     const leaders = ranked.slice(0, size);
     const share = leaders.reduce((sum,g) => sum + g[metric][1], 0);
-    const names = leaders.map(shortLabel).join(' + ');
+    const names = leaders.map(g => g.label).join(' + ');
     if (leaders[size-1][metric][1] > ranked[size][metric][1] && names.length <= 26) {
       const percent = (100 * share / total).toFixed(1).replace(/\.0$/, '');
       const label = metric === 'approvals' ? 'RO approvals' : 'submissions';
@@ -607,15 +632,9 @@ function executiveHighlights(result, shortLabel) {
 
 function renderExecutive(root, result, ui) {
   const { node, button, choose, yearLabel, basisSuffix, width, height, filtered, notices, heading, scopeLabel } = ui;
-  const { groups, state, years, dateBasis, dateBasisLabel } = result;
+  const { state, years, dateBasis, dateBasisLabel } = result;
   const bySite = state.groupBy === 'site', actual = dateBasis === 'actual';
-  const fullSCR = DEFAULT_SITES[5].toLowerCase();
-  const hasSCR = groups.some(g => g.label.toUpperCase() === 'SCR');
-  const shortLabel = g => {
-    if (bySite && g.label.toLowerCase() === fullSCR) return hasSCR ? 'Scarborough' : 'SCR';
-    if (g.key.endsWith(':multiple')) return bySite ? 'Multiple sites' : 'Multiple regions';
-    return g.label;
-  };
+  const groups = bySite ? confirmedSiteGroups(result.groups) : result.groups;
   const unit = !result.mapped.BusinessUnit || state.unit === '*' ? 'All business units' : state.unit || NOT_RECORDED;
   const scope = [unit, scopeLabel, actual ? 'Actuals through ' + result.asOfLabel : dateBasisLabel + ' · Full calendar years'];
   const selections = [...filtered];
@@ -624,7 +643,7 @@ function renderExecutive(root, result, ui) {
   if (state.submissionType !== '*') selections.push('Type: ' + state.submissionType);
   const defaults = [...DEFAULT_SITES, ''];
   if (state.sites !== '*' && (state.sites.length !== defaults.length || !defaults.every(name => state.sites.includes(name)))) {
-    selections.push('Sites: ' + (state.sites.map(value => value || 'Unassigned').join(', ') || 'None'));
+    selections.push(state.sites.includes('') ? 'Site filter applied' : 'Sites: ' + (state.sites.map(name => name.toLowerCase() === DEFAULT_SITES[5].toLowerCase() ? 'SCR' : name).join(', ') || 'None'));
   }
   if (selections.length) scope.push(selections.join(' · ').length > 76 ? 'Filters applied' : selections.join(' · '));
   const subtitle = heading.querySelector('.who-subtitle');
@@ -635,10 +654,10 @@ function renderExecutive(root, result, ui) {
   if (height < 550 || width < 960) root.classList.add('who-exec-tight');
   const slide = node('section', null, 'who-executive');
   const chart = node('section', null, 'who-exec-chart');
-  chart.setAttribute('aria-label', bySite ? 'Milestones by site' : 'Milestones by commercial region');
+  chart.setAttribute('aria-label', bySite ? 'Confirmed site assignments' : 'Milestones by commercial region');
   const heads = node('div', null, 'who-exec-head');
   const legend = node('div', null, 'who-exec-legend');
-  legend.append(node('h2', bySite ? 'Site' : 'Region'));
+  legend.append(node('h2', bySite ? 'Confirmed site assignments' : 'Region'));
   for (const i of [1, 0]) {
     const item = node('span', null, 'who-legend-item who-year-' + i);
     item.append(node('i'), root.ownerDocument.createTextNode(yearLabel(years[i])));
@@ -670,7 +689,7 @@ function renderExecutive(root, result, ui) {
     const row = node('div', null, 'who-exec-row');
     row.dataset.group = g.key;
     if (!g.key.includes(':value:')) row.classList.add('who-exec-other');
-    const label = node('span', shortLabel(g), 'who-exec-name');
+    const label = node('span', g.key === 'region:multiple' ? 'Multiple regions' : g.label, 'who-exec-name');
     label.title = g.label;
     row.append(label);
     for (const metric of metrics) {
@@ -679,7 +698,7 @@ function renderExecutive(root, result, ui) {
       else for (const i of [1, 0]) {
         const year = years[i], count = g[metric][i];
         const description = g.label + ' · ' + yearLabel(year) + ' · ' + metricLabel(metric) + basisSuffix + ' · ' + number(count);
-        const bar = button('', () => choose(metric, year, g.key), 'who-exec-bar who-year-' + i, description + '. Show records.');
+        const bar = button('', () => choose(metric, year, g.sourceKeys?.length > 1 ? g.sourceKeys : g.key), 'who-exec-bar who-year-' + i, description + '. Show records.');
         bar.title = description; bar.dataset.testid = 'chart-bar';
         bar.dataset.group = g.key; bar.dataset.year = year; bar.dataset.metric = metric;
         const fill = node('i');
@@ -691,10 +710,15 @@ function renderExecutive(root, result, ui) {
     }
     rows.append(row);
   }
-  if (!groups.length) rows.append(node('p', result.scopeUnavailable ? 'Map the required fields to show activity.' : 'No activity matches the selected dates and filters.', 'who-empty'));
+  if (!groups.length) {
+    const message = result.scopeUnavailable ? 'Map the required fields to show activity.'
+      : bySite && result.groups.length ? 'No confirmed site assignments for the selected activity.'
+      : 'No activity matches the selected dates and filters.';
+    rows.append(node('p', message, 'who-empty'));
+  }
   chart.append(rows);
   slide.append(chart);
-  const highlights = notices.size ? [] : executiveHighlights(result, shortLabel);
+  const highlights = notices.size ? [] : executiveHighlights(result, groups);
   if (highlights.length) {
     const facts = node('section', null, 'who-exec-facts');
     facts.setAttribute('aria-label', yearLabel(years[1]) + ' highlights');
@@ -708,7 +732,7 @@ function renderExecutive(root, result, ui) {
     slide.append(facts);
   }
   const foot = node('div', null, 'who-exec-foot');
-  foot.append(node('span', 'Each submission and each regulatory objective counts once.' + (bySite && groups.some(g => shortLabel(g) === 'SCR' && g.label.toLowerCase() === fullSCR) ? '  SCR = Scarborough.' : '')));
+  foot.append(node('span', bySite ? 'Totals include all selected records.' : 'Each submission and each regulatory objective counts once.'));
   if (highlights.length) foot.append(node('span', 'Highlights for ' + yearLabel(years[1])));
   slide.append(foot);
   root.append(slide);
@@ -1031,7 +1055,8 @@ function render(root, rows, options = {}) {
     const detail = state.detail;
     const isIssues = detail.type === 'issues';
     const panel = node('section', null, 'who-details'); panel.setAttribute('data-testid', 'details');
-    const group = groups.find(item => item.key === detail.groupKey);
+    const combinedKeys = Array.isArray(detail.groupKey) ? new Set(detail.groupKey) : null;
+    const group = combinedKeys ? {label: 'SCR'} : groups.find(item => item.key === detail.groupKey);
     const title = isIssues ? 'Data checks' : `${detail.year} ${METRICS[detail.metric] || 'Records'}${basisSuffix}${group ? ` · ${group.label}` : ''}`;
     const top = node('div', null, 'who-details-top'); top.append(node('h2', title));
     const detailActions = node('div', null, 'who-actions');
@@ -1040,7 +1065,7 @@ function render(root, rows, options = {}) {
     const search = focusKey(node('input'), 'detail-search'); search.type = 'search'; search.value = state.detailSearch || ''; search.placeholder = isIssues ? 'Search IDs, fields or checks' : 'Search IDs, products or sites'; search.setAttribute('aria-label', 'Search details');
     search.addEventListener('input', () => change({ detailSearch: search.value, page: 0 })); detailActions.append(search);
     const query = String(state.detailSearch || '').trim().toLowerCase();
-    let records = isIssues ? [...(result.issues || [])] : (result.events || []).filter(event => event.metric === detail.metric && event.year === detail.year && (detail.groupKey == null || event.groupKey === detail.groupKey));
+    let records = isIssues ? [...(result.issues || [])] : (result.events || []).filter(event => event.metric === detail.metric && event.year === detail.year && (detail.groupKey == null || (combinedKeys ? combinedKeys.has(event.groupKey) : event.groupKey === detail.groupKey)));
     if (isIssues && checkSeverity !== 'all') records = records.filter(record => uiCheckSeverity(record) === checkSeverity);
     if (query) records = records.filter(record => [...Object.values(record).flat().filter(value => typeof value !== 'object'), ...Object.values(record.states || {}).map(value => value.label), ...(isIssues ? [uiCheckLabel(record), UI_CHECK_FIELDS[record.field] || '', uiCheckType(record), uiCheckPriority(record)] : [])].join(' ').toLowerCase().includes(query));
     const sortFields = isIssues ? ['id', 'kind', 'severity', 'message'] : ['date', 'id', 'site', 'region', 'country', 'products'];

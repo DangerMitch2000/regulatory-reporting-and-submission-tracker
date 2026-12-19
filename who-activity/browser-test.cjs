@@ -91,8 +91,8 @@ async function runSuite(page,url,{screenshots=false,label='source'}={}) {
   await page.setViewportSize({width:700,height:700});await screenshot('compact-three-sites');
   await page.setViewportSize({width:1440,height:900});await page.evaluate(()=>testApi.resize(1440,820));
 
-  // The executive slide uses the same distinct milestones as the interactive
-  // chart, with a single shared label per active site across both metrics.
+  // Executive totals include every matching milestone. Only confirmed
+  // assignments to the six main sites belong in the site comparison.
   const executive=main.locator('.who-capture .who-executive');
   const slideRows=executive.locator('.who-exec-row'),facts=executive.locator('.who-exec-facts');
   await page.evaluate(()=>testApi.reset(testApi.sample(),{preferences:{capture:true}}));
@@ -113,10 +113,12 @@ async function runSuite(page,url,{screenshots=false,label='source'}={}) {
     const context=`${label}: ${theme} ${width}×${height}`;
     assert.equal(await main.locator('.who-capture.who-'+theme).count(),1,context);
     await counts([42,65],[24,47]);
-    assert.equal(await slideRows.count(),8,context+' shows all six sites and both assignment groups');
-    const labels=(await slideRows.allInnerTexts()).join(' ');
-    for(const name of ['ABO','ADJ','ADK','AJG','ARDG','SCR','Unassigned','Multiple'])assert.ok(labels.includes(name),context+' missing '+name);
-    assert.doesNotMatch(labels,/Abbott Diagnostics Scarborough/i);
+    assert.equal(await slideRows.count(),6,context+' shows the six confirmed sites');
+    assert.doesNotMatch(await main.locator('.who-capture').innerText(),/Scarborough/i);
+    assert.deepEqual((await slideRows.locator('.who-exec-name').allInnerTexts()).sort(),
+      ['ABO','ADJ','ADK','AJG','ARDG','SCR'],context);
+    assert.doesNotMatch(await executive.locator('.who-exec-chart').innerText(),/Unassigned|Multiple sites/i);
+    assert.match(await main.locator('.who-capture').innerText(),/Confirmed site assignments/,context);
     assert.equal(await executive.locator('.who-exec-chart').isVisible(),true,context);
     assert.equal(await facts.isVisible(),true,context);
     assert.notEqual(await facts.innerText(),sparseFacts,context+' highlights respond to changed activity');
@@ -135,6 +137,39 @@ async function runSuite(page,url,{screenshots=false,label='source'}={}) {
   await card('approvals',2026).focus();await page.keyboard.press('Enter');
   assert.equal(await executive.count(),0,'keyboard drill returns to interactive mode');
   assert.match(await detail.locator('.who-paging').textContent(),/1–20 of 47 records/);
+  for(const metric of ['submissions','approvals']) {
+    const groups=main.getByTestId('chart-'+metric).getByTestId('chart-group');
+    assert.equal(await groups.count(),8,'interactive charts retain the two extra assignment groups');
+    assert.equal(await groups.filter({hasText:'Unassigned site'}).count(),1);
+    assert.equal(await groups.filter({hasText:'Multiple sites'}).count(),1);
+  }
+  await page.evaluate(()=>{
+    const blank={BusinessUnit:'ID',CommercialRegion:'WHO',Site:'',SubID:'BLANK',ROID:'BLANK-RO',
+      ActualSubmission:'2025-11-25',ActualApproval:'2026-03-01'};
+    testApi.reset([blank,{...blank}],{preferences:{capture:true}});
+  });
+  await counts([1,0],[0,1]);
+  assert.equal(await slideRows.count(),0);
+  assert.match(await executive.innerText(),/No confirmed site assignments/i,'blank-only data retains the division totals');
+  await page.evaluate(()=>{
+    const other={BusinessUnit:'ID',CommercialRegion:'WHO',Site:'Other plant',SubID:'OTHER',ActualSubmission:'2026-02-01'};
+    testApi.reset([...testApi.sample(),other],{preferences:{capture:true,sites:'*'}});
+  });
+  await counts([32,47],[20,34]);
+  assert.equal(await slideRows.count(),3);
+  assert.doesNotMatch(await executive.locator('.who-exec-chart').innerText(),/Other plant/);
+  await page.evaluate(()=>{
+    const row={BusinessUnit:'ID',CommercialRegion:'WHO',ActualSubmission:'2026-03-01'};
+    const short={...row,SubID:'SHORT',Site:'SCR'};
+    const long={...row,SubID:'LONG',Site:'Abbott Diagnostics Scarborough, Inc.'};
+    testApi.reset([short,short,long],{preferences:{capture:true,sites:'*'}});
+  });
+  assert.equal(await slideRows.count(),1);
+  assert.equal(await slideRows.locator('.who-exec-name').textContent(),'SCR');
+  const scrBar=slideRows.locator('[data-metric="submissions"][data-year="2026"]');
+  assert.equal(await scrBar.innerText(),'2');
+  await scrBar.click();
+  assert.match(await detail.locator('.who-paging').textContent(),/1–2 of 2 records/);
   await page.evaluate(()=>testApi.reset(testApi.sample(),{preferences:{capture:true},partial:true}));
   assert.equal(await executive.isVisible(),true);
   assert.equal(await main.getByTestId('notices').isVisible(),true,'a partial dataset is flagged in screenshot mode');
