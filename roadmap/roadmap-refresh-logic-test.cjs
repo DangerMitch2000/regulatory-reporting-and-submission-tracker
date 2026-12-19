@@ -85,7 +85,7 @@ const coverageRows=[
  {SubID:null,LatestDispatch:'2026-01-01',Site:'South'}
 ];
 const coverage=summarize(coverageRows,today,true,'*',{site:'site:North'});
-assert.deepEqual(plain(coverage.coverage),{loadedDistinct:5,chart:1,outsideYear:1,undated:2,excluded:1,missingIdRows:1});
+assert.deepEqual(plain(coverage.coverage),{loadedDistinct:5,chart:1,outsideYear:1,undated:2,excluded:1,stateExcluded:0,missingIdRows:1});
 assert.equal(coverage.coverage.loadedDistinct,coverage.coverage.chart+coverage.coverage.outsideYear+coverage.coverage.undated+coverage.coverage.excluded);
 assert.equal(coverage.allRecords.length,5);assert.equal(new Set(ids(coverage.allRecords)).size,5);
 assert.equal(coverage.issues.length,2);assert.equal(coverage.missing.length,2);assert.equal(coverage.notRequiredOutside.length,1);

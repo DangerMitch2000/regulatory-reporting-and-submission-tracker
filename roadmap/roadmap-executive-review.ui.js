@@ -9,7 +9,7 @@ export function renderExecutiveReview(parent,summary,state,redraw){
  if(!state?.open)return;
  const records=(state.scope==='review'?summary.reviewRecords:summary.records).filter(record=>(state.month==='*'||state.month===undefined||record.month===Number(state.month))&&(state.category==='*'||state.category===undefined||record.category===Number(state.category))&&(state.site==='*'||!state.site||record.siteKey===state.site));
  const query=String(state.query||'').trim().toLowerCase();
- const filtered=records.filter(record=>!query||[record.id,record.site,record.executiveLabel,record.subStatus?.label,record.roStatus?.label,...(record.reviewReasons||[])].join(' ').toLowerCase().includes(query));
+ const filtered=records.filter(record=>!query||[record.id,record.site,record.executiveLabel,record.subStatus?.label,record.roStatus?.label,...(record.appIds||[]),record.appStatus?.label,...(record.reviewReasons||[])].join(' ').toLowerCase().includes(query));
  const sort=state.sort||{column:'id',direction:'asc'};
  filtered.sort((a,b)=>{const av=exrValue(a,sort.column),bv=exrValue(b,sort.column);if(av==null&&bv!=null)return 1;if(bv==null&&av!=null)return -1;const result=av==null?0:typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv),undefined,{numeric:true});return result*(sort.direction==='desc'?-1:1)||a.id.localeCompare(b.id);});
  state.expanded=state.expanded||new Set();const pageSize=30;state.page=Math.max(0,Math.min(state.page||0,Math.max(0,Math.ceil(filtered.length/pageSize)-1)));
@@ -28,11 +28,13 @@ export function renderExecutiveReview(parent,summary,state,redraw){
   for(const [key]of exrColumns){const td=exrElement('td');if(key==='id'){const button=exrElement('button',record.id);button.className='record-toggle';button.setAttribute('aria-label',(state.expanded.has(record.id)?'Hide':'Show')+' details for '+record.id);button.setAttribute('aria-expanded',String(state.expanded.has(record.id)));button.onclick=()=>{state.expanded.has(record.id)?state.expanded.delete(record.id):state.expanded.add(record.id);redraw();};td.append(button);}else if(key.endsWith('Day')){td.textContent=formatDay(record[key]);if(key==='planDay'&&record.planDay!=null)td.append(exrElement('small',record.planField==='OriginalDispatch'?' · Initial':' · LBE'));}else td.textContent=exrValue(record,key)||'Not recorded';row.append(td);}body.append(row);
   if(state.expanded.has(record.id)){const detail=exrElement('tr');detail.className='record-detail';detail.setAttribute('data-detail-for',record.id);const cell=exrElement('td');cell.colSpan=exrColumns.length;const content=exrElement('div');content.className='record-details';
    for(const reason of record.reviewReasons||[])content.append(exrElement('p',reason));
+   for(const link of record.appLinks||[])content.append(exrElement('p','Application '+link.id+' · '+(link.status.values.join(' / ')||link.status.label)));
    const basis={ActualDispatch:'Actual LM dispatch',LatestDispatch:'LBE dispatch plan',OriginalDispatch:'Initial plan (LBE blank)'};
    if(!record.outsideChart)content.append(exrElement('p',basis[record.reportingField]+' · '+formatDay(record.reportingDay)));
    if(record.category===0)content.append(exrElement('p','Completed in the month of the recorded LM dispatch.'));
    else if(!record.outsideChart)content.append(exrElement('p','Grace period ends '+formatDay(record.graceEndDay)+'. Late – In Progress starts the following day.'));
-   else content.append(exrElement('p','An authority submission or RO approval alone cannot confirm LM dispatch.'));
+   else if(!record.stateExclusion)content.append(exrElement('p','An authority submission or RO approval alone cannot confirm LM dispatch.'));
+   if(record.category===0&&record.siteKey==='unassigned')content.append(exrElement('p','Site not recorded. This dispatch counts in the overall totals and has no site allocation.'));
    const dl=exrElement('dl');for(const [field,label]of exrDateFields){dl.append(exrElement('dt',label));const dd=exrElement('dd');dd.setAttribute('data-date-field',field);const value=record.dates?.[field];dd.append(exrElement('span',value?.kind==='date'?formatDay(value.day):value?.kind==='issue'?'Invalid / conflicting date':'Not recorded'));if(value?.kind==='issue')for(const raw of record.dateValues?.[field]||[])dd.append(exrElement('small',raw));dl.append(dd);}content.append(dl);cell.append(content);detail.append(cell);body.append(detail);}
  }
  if(!filtered.length){const row=exrElement('tr'),cell=exrElement('td','No matching submissions');cell.colSpan=exrColumns.length;row.append(cell);body.append(row);}table.append(body);frame.append(table);panel.append(frame);

@@ -13,10 +13,18 @@ const byId=(summary,id)=>summary.allRecords.find(record=>record.id===id);
 function reconciles(summary) {
  assert.equal(summary.total,summary.totals.reduce((sum,n)=>sum+n,0));
  assert.equal(summary.total,summary.months.flat().reduce((sum,n)=>sum+n,0));
- assert.equal(summary.total,summary.sites.reduce((sum,site)=>sum+site.total,0));
+ const completionsWithoutSite=summary.records.filter(item=>item.siteKey==='unassigned');
+ assert.equal(completionsWithoutSite.length,summary.unassignedCount);
+ assert.ok(completionsWithoutSite.every(item=>item.category===0));
+ assert.ok(summary.sites.every(site=>site.isMainSite));
+ assert.equal(summary.total,summary.sites.reduce((sum,site)=>sum+site.total,0)+summary.unassignedCount);
  summary.totals.forEach((value,i)=>{
   assert.equal(value,summary.months.reduce((sum,month)=>sum+month[i],0));
-  assert.equal(value,summary.sites.reduce((sum,site)=>sum+site.totals[i],0));
+  assert.equal(value,summary.sites.reduce((sum,site)=>sum+site.totals[i],0)+(i===0?summary.unassignedCount:0));
+  summary.months.forEach((month,m)=>{
+   const extra=i===0?completionsWithoutSite.filter(item=>item.month===m).length:0;
+   assert.equal(month[i],summary.sites.reduce((sum,site)=>sum+site.months[m][i],0)+extra);
+  });
  });
  assert.equal(summary.coverage.scopedDistinct,summary.total+summary.reviewCount+summary.notRequiredCount+summary.outsideYearCount);
  assert.equal(summary.coverage.loadedDistinct,summary.coverage.scopedDistinct+summary.scopedOutSiteCount);
@@ -179,6 +187,8 @@ const evidenceRows=[
  record('submitted',{ActualSubmission:'2026-12-12'}),
  record('approved',{ActualApproval:'2026-12-12'}),
  record('distributed-state',{SubStatus:'Distributed'}),
+ record('received-state',{SubStatus:'HA Received'}),
+ record('received-dispatched',{SubStatus:'HA Received',ActualDispatch:'2026-03-20'}),
  record('approved-state',{ROStatus:'Health Authority Approved'}),
  record('closed-state',{SubStatus:'Closed State'}),
  record('cancelled',{SubStatus:'Cancelled'}),
@@ -191,8 +201,9 @@ const evidenceRows=[
  record('confirmed-actual',{ActualDispatch:'2026-12-10',ActualSubmission:'2026-12-12',ROStatus:'Health Authority Approved'})
 ];
 const evidence=model(evidenceRows),inferred=model(evidenceRows,{inferred:true});
-assert.deepEqual(ids(evidence.records),['confirmed-actual','open-state','pending-approval']);
-assert.equal(evidence.reviewCount,9);
+assert.deepEqual(ids(evidence.records),['confirmed-actual','open-state','pending-approval','received-dispatched']);
+assert.equal(evidence.reviewCount,10);
+assert.deepEqual(plain(byId(evidence,'received-state').reviewReasonCodes),['subStatus-terminal']);
 assert.deepEqual(plain(inferred.totals),plain(evidence.totals));
 assert.deepEqual(ids(inferred.reviewRecords),ids(evidence.reviewRecords),'operational inference must not alter executive evidence rules');
 assert.ok(byId(evidence,'approved-state').reviewReasons.some(reason=>reason.includes('Health Authority Approved')));
@@ -216,8 +227,7 @@ const unmapped=model([record('unmapped')],{mappedRoles:['SubID','LatestDispatch'
 assert.equal(unmapped.total,1);assert.equal(unmapped.notRequiredCount,0);
 reconciles(requirements);
 
-// Exact known site aliases reconcile. Unknown/blank/multiple sites are retained
-// separately and excluded consistently from the whole executive cohort.
+// Exact known site aliases reconcile. Open work needs one main site.
 const siteRows=[
  record('scr-both',{Site:'SCR'}),
  record('scr-both',{Site:'Abbott Diagnostics Scarborough, Inc.'}),
@@ -245,6 +255,71 @@ assert.equal(byId(siteSummary,'scr-both').sourceSiteKey,'ambiguous');
 assert.deepEqual(plain(byId(siteSummary,'scr-both').sites),['Abbott Diagnostics Scarborough, Inc.','SCR'],'retain original association evidence');
 assert.deepEqual(plain(siteSummary.sites.slice(0,6).map(site=>site.shortLabel)),['ABO','ADJ','ADK','AJG','ARDG','SCR']);
 reconciles(siteSummary);
+
+// Missing site names cannot erase an actual dispatch or create an allocation.
+const dispatched=(id,patch={})=>record(id,{Site:null,ActualDispatch:'2026-04-15',LatestDispatch:null,...patch});
+const siteGaps=[
+ dispatched('no-site'),dispatched(' no-site ',{Site:'   '}),
+ dispatched('joined-site'),dispatched('joined-site',{Site:'ARDG'}),
+ dispatched('open-blank',{ActualDispatch:null,LatestDispatch:'2026-11-10'}),
+ dispatched('submission-only',{ActualDispatch:null,ActualSubmission:'2026-04-15'}),
+ dispatched('ro-only',{ActualDispatch:null,ActualApproval:'2026-04-15'}),
+ dispatched('wrong-year',{ActualDispatch:'2025-12-30'}),
+ dispatched('future',{ActualDispatch:'2026-12-19'}),
+ dispatched('bad-date',{ActualDispatch:'2026-02-31'}),
+ dispatched('conflicting'),dispatched('conflicting',{ActualDispatch:'2026-04-17'}),
+ dispatched('not-required',{DispatchRequired:false}),
+ dispatched('other',{Site:'Other site'}),
+ dispatched('many',{Site:'ADK'}),dispatched('many',{Site:'ARDG'}),
+ dispatched(' ')
+];
+const overall=model(siteGaps);
+assert.deepEqual(ids(overall.records),['joined-site','no-site']);
+assert.equal(overall.months[3][0],2);assert.equal(overall.completed,2);
+assert.equal(overall.unassignedCount,1);assert.equal(overall.missingIdRows,1);
+assert.equal(overall.siteCount,1);assert.equal(overall.sites[0].key,'site:ARDG');
+assert.equal(overall.sites[0].total,1);
+assert.deepEqual(ids(overall.records.filter(r=>r.siteKey==='site:ARDG')),['joined-site']);
+assert.equal(byId(overall,'no-site').siteKey,'unassigned');
+assert.ok(!overall.scopedOutSiteRecords.some(r=>r.id==='no-site'));
+assert.match(overall.scopeLabel,/completions without site/);
+reconciles(overall);
+const namedOnly=model(siteGaps,{site:'site:ARDG'});
+assert.deepEqual(ids(namedOnly.records),['joined-site']);assert.equal(namedOnly.unassignedCount,0);
+reconciles(namedOnly);
+const blankOnly=model([dispatched('blank')]);
+assert.equal(blankOnly.total,1);assert.equal(blankOnly.siteCount,0);assert.equal(blankOnly.sites.length,0);
+reconciles(blankOnly);
+const repaired=model([dispatched('blank',{Site:'AJG'})]);
+assert.equal(repaired.total,blankOnly.total);assert.equal(repaired.unassignedCount,0);
+assert.equal(repaired.sites[0].total,1);reconciles(repaired);
+
+// A shared state exclusion takes precedence even with an actual and no site.
+const excludedBase=base([
+ dispatched('inactive-site-blank',{SubStatus:' INACTIVE_state '}),
+ dispatched('withdrawn-with-site',{Site:'AJG',SubStatus:'Withdrawn'}),
+ record('cancelled-open',{SubStatus:'Canceled'}),
+ record('inactive-app',{AppID:'APP-1',AppStatus:'Inactive'}),
+ record('conflicting-app',{AppID:'APP-2',AppStatus:'Inactive'}),
+ record('conflicting-app',{AppID:'APP-2',AppStatus:'Active'})
+]);
+const excluded=summarizeExecutive(excludedBase);
+assert.equal(excludedBase.total,0);assert.equal(excluded.total,0);
+assert.equal(excluded.unassignedCount,0);assert.equal(excluded.reviewCount,5);
+for(const row of excluded.reviewRecords){
+ assert.ok(row.stateExclusion);
+ assert.deepEqual(plain(row.reviewReasonCodes),['inactive-work']);
+ assert.deepEqual(plain(row.reviewReasons),[row.stateExclusion]);
+}
+reconciles(excluded);
+const previouslyDispatched=model([dispatched('historic-app',{AppID:'APP-1',AppStatus:'Inactive'})]);
+assert.equal(previouslyDispatched.completed,1,'an inactive application today cannot undo a confirmed LM dispatch');
+const activeLink=model([
+ dispatched('has-active-app',{AppID:'APP-1',AppStatus:'Inactive'}),
+ dispatched('has-active-app',{AppID:'APP-2',AppStatus:'Active'})
+]);
+assert.equal(activeLink.completed,1);assert.equal(activeLink.unassignedCount,1);
+reconciles(activeLink);
 
 // Canonical top filters must match site-card membership even when the code and
 // full-name aliases occur on different IDs. Filtering retains all evidence rows.

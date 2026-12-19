@@ -2,11 +2,11 @@ import {categories,formatDay} from './roadmap-2026.logic.js';
 
 const diagnosticScopes = [
  ['differences','Differences'], ['overviewOnly','Overview only'], ['executiveOnly','Executive only'],
- ['both','Both'], ['neither','Neither'], ['all','All loaded']
+ ['both','Both'], ['neither','Neither'], ['stateExcluded','Excluded by state'], ['all','All loaded']
 ];
 const diagnosticColumns = [
  ['id','Submission ID'], ['site','Site'], ['ActualDispatch','Actual LM dispatch'], ['LatestDispatch','LBE plan'],
- ['OriginalDispatch','Initial plan'], ['overview','Overview'], ['executive','Executive'], ['reason','Reason']
+ ['OriginalDispatch','Initial plan'], ['overview','Full Overview'], ['executive','Executive'], ['reason','Reason']
 ];
 const diagnosticDates = {ActualDispatch:'Actual LM dispatch',LatestDispatch:'LBE plan',OriginalDispatch:'Initial plan'};
 const diagnosticNumber = new Intl.NumberFormat('en-GB');
@@ -53,19 +53,23 @@ export function compareDispatchViews(overview,executive) {
   membership('all',inOp,inEx);
   membership('completed',completed(op,inOp),completed(ex,inEx));
   item.source=op||ex;
+  item.stateExcluded=!!item.source.stateExclusion;
   item.site=item.source.sites?.join(' / ')||item.source.site||'Unassigned';
  }
  return {rows,results};
 }
 
+// Each ID contributes to one primary reason. Other evidence stays in its details.
 function diagnosticReason(item,metric,year) {
  const {op,ex,source}=item;
+ if (source.stateExclusion) return source.stateExclusion;
  if (!op) return 'Outside Overview site filter';
  if (!ex) return 'Outside Executive site filter';
  if (ex.executiveCoverageBucket==='scopedOutSite') return ex.scopeReason||'Outside six main sites';
  if (ex.executiveCoverageBucket==='notRequired') return 'Dispatch not required';
  if (ex.executiveCoverageBucket==='review') {
   const reason=ex.reviewReasonCodes?.[0];
+  if (reason==='subStatus-terminal'&&source.subStatus?.kind==='conflict') return 'Conflicting submission states';
   const reasons={
    'missing-plan':'No dispatch or plan date','plan-date-issue':'Invalid or conflicting plan',
    'actual-dispatch-issue':'Invalid or conflicting dispatch','future-actual-dispatch':'Future dispatch date',
@@ -82,6 +86,7 @@ function diagnosticReason(item,metric,year) {
   return (op.chosenField==='ActualDispatch'?'Actual dispatch':'Plan')+' outside '+year;
  }
  if (diagnosticDay(source,'ActualDispatch')!==null) {
+  if (item.completed==='both'&&ex.siteKey==='unassigned') return 'Completed · site not recorded';
   if (source.dates?.LatestDispatch?.kind==='issue') return 'Actual used despite LBE issue';
   const lbe=diagnosticDay(source,'LatestDispatch');
   if (lbe===null) return 'Actual used without LBE';
@@ -94,6 +99,13 @@ function diagnosticReason(item,metric,year) {
  return 'LBE plan used';
 }
 
+// Count the entire search result before applying the reason filter or paging.
+function diagnosticReasonCounts(items) {
+ const counts=new Map();
+ for (const {reason} of items) counts.set(reason,(counts.get(reason)||0)+1);
+ return [...counts].sort((a,b)=>b[1]-a[1]||diagnosticSort.compare(a[0],b[0]));
+}
+
 function diagnosticDetails(item) {
  const {source,op,ex}=item;
  const content=diagnosticNode('div',undefined,'diagnostic-detail');
@@ -102,15 +114,20 @@ function diagnosticDetails(item) {
   const field=record[key];
   return diagnosticDates[field] ? diagnosticDates[field]+' · '+diagnosticDate(record,field) : formatDay(record[day],'No reporting date');
  };
- const opLabel=op?.coverageBucket==='chart'?categories[op.category]:({outsideYear:'Outside selected year',excluded:'Date issue',undated:'Undated'})[op?.coverageBucket];
+ const opLabel=op?.coverageBucket==='chart'?categories[op.category]:({outsideYear:'Outside selected year',excluded:'Date issue',undated:'Undated',stateExcluded:'Excluded by state'})[op?.coverageBucket];
+ const stateLabel=status=>status?.values?.join(' / ')||status?.label||'Not recorded';
+ const appLinks=source.appLinks||[];
+ const appIds=source.appIds||[];
  const fields=[
-  ['Overview group',opLabel||'Outside site filter'],
-  ['Executive group',ex?.executiveLabel||'Outside site filter'],
-  ['Overview basis',basis(op,'chosenField','chosenDay')],
+  ['Full Overview group',opLabel||'Outside site filter'],
+  ['Executive group',source.stateExclusion?'Excluded by state':ex?.executiveLabel||'Outside site filter'],
+  ['Full Overview basis',basis(op,'chosenField','chosenDay')],
   ['Executive basis',basis(ex,'reportingField','reportingDay')],
   ['Dispatch required',source.dispatchRequired?.label||'Not recorded'],
-  ['Submission state',source.subStatus?.values?.join(' / ')||source.subStatus?.label||'Not recorded'],
-  ['RO state',source.roStatus?.values?.join(' / ')||source.roStatus?.label||'Not recorded'],
+  ['Submission state',stateLabel(source.subStatus)],
+  ['Application ID',appIds.join(' / ')||'No linked ID'],
+  ['Application state',appLinks.length>1?appLinks.map(link=>link.id+' · '+stateLabel(link.status)).join(' / '):stateLabel(appLinks[0]?.status||source.appStatus)],
+  ['RO state',stateLabel(source.roStatus)],
   ['Actual submission',diagnosticDate(source,'ActualSubmission')],
   ['Actual approval',diagnosticDate(source,'ActualApproval')]
  ];
@@ -149,7 +166,7 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
   button.setAttribute('data-executive',right);
   button.setAttribute('data-net',net);
   button.append(make('strong',label));
-  for (const [caption,value] of [['Overview',fmt(left)],['Executive',fmt(right)],['Net change',(net>0?'+':'')+fmt(net)]]) {
+  for (const [caption,value] of [['Full Overview',fmt(left)],['Executive',fmt(right)],['Net change',(net>0?'+':'')+fmt(net)]]) {
    const stat=make('span');
    stat.append(make('small',caption),make('b',value));
    button.append(stat);
@@ -159,7 +176,7 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
  }
  const c=overview.coverage;
  const coverage=make('div',undefined,'diagnostic-coverage');
- for (const [label,n] of [['Overview loaded',c.loadedDistinct],['In chart',c.chart],['Outside '+overview.year,c.outsideYear],['Undated',c.undated],['Date issue',c.excluded]]) {
+ for (const [label,n] of [['Full Overview loaded',c.loadedDistinct],['In chart',c.chart],['Outside '+overview.year,c.outsideYear],['Undated',c.undated],['Date issue',c.excluded],['Excluded by state',c.stateExcluded||0]]) {
   const pair=make('span',label+' ');pair.append(make('strong',fmt(n)));coverage.append(pair);
  }
  if (c.missingIdRows) coverage.append(make('span',fmt(c.missingIdRows)+' rows without ID · excluded','diagnostic-note'));
@@ -167,16 +184,19 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
  const scopes=make('div',undefined,'diagnostic-scopes'),buttons=new Map();
  for (const [key,label] of diagnosticScopes) {
   const button=make('button',label+' ');button.append(make('strong'));
+  if (key==='stateExcluded') button.title='State exclusions across all loaded years are included in Neither.';
   button.setAttribute('data-diagnostic-scope',key);button.setAttribute('data-focus-key','diagnostic-scope-'+key);
   button.onclick=()=>{state.scope=key;state.reason='';refresh();};
   scopes.append(button);buttons.set(key,button);
  }
  const toolbar=make('div',undefined,'diagnostic-toolbar');
+ const breakdown=make('div',undefined,'diagnostic-reasons');
+ breakdown.setAttribute('role','group');breakdown.setAttribute('aria-label','Top reasons across matching submissions');
  const reason=make('select'),search=make('input'),copy=make('button','Copy IDs','copy-ids'),matches=make('span');
  const feedback=make('div',undefined,'copy-status');
  feedback.setAttribute('role','status');matches.setAttribute('role','status');
  reason.setAttribute('data-diagnostic-reason','');reason.setAttribute('aria-label','Filter by reason');reason.setAttribute('data-focus-key','diagnostic-reason');
- search.type='search';search.placeholder='Search ID, site or reason';search.value=state.query||'';
+ search.type='search';search.placeholder='Search submission, application, site or reason';search.value=state.query||'';
  search.setAttribute('aria-label','Search diagnostic records');search.setAttribute('data-focus-key','diagnostic-search');
  toolbar.append(reason,search,matches,copy);
  const frame=make('div',undefined,'worklist-frame diagnostic-frame');
@@ -186,9 +206,9 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
  thead.append(header);table.append(thead,body);frame.append(table);
  const paging=make('div',undefined,'review-paging'),prev=make('button','Previous'),next=make('button','Next'),range=make('span');
  paging.append(prev,range,next);
- panel.append(heading,summary,coverage,scopes,toolbar,feedback,frame,paging);root.append(panel);
+ panel.append(heading,summary,coverage,scopes,breakdown,toolbar,feedback,frame,paging);root.append(panel);
  const pageSize=25;
- let scoped=[],filtered=[];
+ let scoped=[],searched=[],filtered=[];
  state.sort=state.sort||{key:'id',direction:1};
  state.expanded=state.expanded||new Set();
  state.metric=metricButtons.has(state.metric)?state.metric:'all';
@@ -197,16 +217,17 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
  function refresh(reset=true) {
   for (const [key,button] of metricButtons) button.setAttribute('aria-pressed',String(state.metric===key));
   scoped=[];
-  const counts={overviewOnly:0,executiveOnly:0,both:0,neither:0,all:rows.length};
-  const reasons=new Map();
+  const counts={overviewOnly:0,executiveOnly:0,both:0,neither:0,stateExcluded:0,all:rows.length};
   for (const item of rows) {
    const bucket=item[state.metric];
    counts[bucket]++;
-   if (state.scope!=='all' && bucket!==state.scope && !(state.scope==='differences'&&(bucket==='overviewOnly'||bucket==='executiveOnly'))) continue;
+   if (item.stateExcluded) counts.stateExcluded++;
+   const matchesScope=state.scope==='differences' ? bucket==='overviewOnly'||bucket==='executiveOnly'
+    : state.scope==='stateExcluded' ? item.stateExcluded : state.scope==='all'||bucket===state.scope;
+   if (!matchesScope) continue;
    item.overview=(bucket==='overviewOnly'||bucket==='both')?'Included':'Excluded';
    item.executive=(bucket==='executiveOnly'||bucket==='both')?'Included':'Excluded';
    item.reason=diagnosticReason(item,state.metric,overview.year);
-   reasons.set(item.reason,(reasons.get(item.reason)||0)+1);
    scoped.push(item);
   }
   counts.differences=counts.overviewOnly+counts.executiveOnly;
@@ -214,16 +235,37 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
    button.setAttribute('aria-pressed',String(state.scope===key));
    button.setAttribute('data-count',counts[key]);button.lastElementChild.textContent=fmt(counts[key]);
   }
+  if (state.reason&&!scoped.some(item=>item.reason===state.reason)) state.reason='';
+  updateSearch(reset);
+ }
+ function updateSearch(reset=true) {
+  const query=search.value.trim().toLowerCase();
+  searched=query?scoped.filter(item=>[item.id,item.site,item.reason,...(item.source.appIds||[])].some(value=>value.toLowerCase().includes(query))):scoped;
+  const reasons=diagnosticReasonCounts(searched);
   const all=make('option','All reasons');all.value='';reason.replaceChildren(all);
-  for (const [name,n] of [...reasons].sort((a,b)=>b[1]-a[1]||diagnosticSort.compare(a[0],b[0]))) {
+  // An unmatched search must not silently lift an explicit reason filter.
+  if (state.reason&&!reasons.some(([name])=>name===state.reason)) reasons.push([state.reason,0]);
+  for (const [name,n] of reasons) {
    const option=make('option',name+' ('+fmt(n)+')');option.value=name;reason.append(option);
   }
-  state.reason=reasons.has(state.reason)?state.reason:'';reason.value=state.reason;
+  breakdown.replaceChildren(make('span','Top reasons'));
+  breakdown.hidden=!searched.length;
+  for (const [name,n] of reasons.slice(0,3)) {
+   if (!n) continue;
+   const pick=make('button');
+   pick.setAttribute('data-diagnostic-top-reason',name);
+   pick.setAttribute('data-count',n);
+   pick.setAttribute('data-focus-key','diagnostic-top-reason-'+name);
+   pick.append(make('strong',fmt(n)),make('span',name));
+   pick.onclick=()=>{state.reason=state.reason===name?'':name;apply();};
+   breakdown.append(pick);
+  }
   apply(reset);
  }
  function apply(reset=true) {
-  const query=search.value.trim().toLowerCase();
-  filtered=scoped.filter(item=>(!state.reason||item.reason===state.reason)&&(!query||[item.id,item.site,item.reason].some(value=>value.toLowerCase().includes(query))));
+  reason.value=state.reason||'';
+  for (const pick of breakdown.querySelectorAll('button')) pick.setAttribute('aria-pressed',String(pick.getAttribute('data-diagnostic-top-reason')===state.reason));
+  filtered=searched.filter(item=>!state.reason||item.reason===state.reason);
   const {key,direction}=state.sort;
   const value=item=>diagnosticDates[key]?diagnosticDay(item.source,key):item[key];
   filtered.sort((a,b)=>{
@@ -238,7 +280,7 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
    th.setAttribute('aria-sort',active?(direction===1?'ascending':'descending'):'none');
    th.firstElementChild.textContent=th.getAttribute('data-label')+(active?(direction===1?' ↑':' ↓'):'');
   }
-  matches.textContent=fmt(filtered.length)+(filtered.length===1?' submission':' submissions');
+  matches.textContent=fmt(filtered.length)+(filtered.length===1?' submission':' submissions')+(state.scope==='stateExcluded'?' · all loaded years':'');
   feedback.replaceChildren();copy.disabled=!filtered.length;
   showPage(reset);
  }
@@ -291,7 +333,7 @@ export function renderDispatchDiagnostics(root,overview,executive,state={},redra
   th.append(button);header.append(th);
  }
  prev.onclick=()=>{state.page--;showPage();};next.onclick=()=>{state.page++;showPage();};
- search.oninput=()=>{state.query=search.value;apply();};
+ search.oninput=()=>{state.query=search.value;updateSearch();};
  reason.onchange=()=>{state.reason=reason.value;apply();};
  copy.onclick=async()=>{
   const ids=filtered.map(item=>item.id).join('\n'),count=filtered.length;

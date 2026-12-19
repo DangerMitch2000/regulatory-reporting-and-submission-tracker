@@ -18,7 +18,7 @@ siteAliases.set('abbott diagnostics scarborough, inc.','SCR');
 // date; it never creates that date or proves an on-time dispatch.
 const terminalStates = new Set([
  'approved','conditionally approved','health authority approved','authority approved',
- 'submission approved','ro approved','submitted','submission submitted',
+ 'submission approved','ro approved','submitted','submission submitted','ha received',
  'submitted to health authority','submitted to authority','sent to health authority',
  'sent to authority','distributed','dispatched','completed','complete','done',
  'closed','closed out','cancelled','canceled','withdrawn','inactive','archived',
@@ -124,24 +124,24 @@ export function filterExecutiveSiteRows(rows,selection='*') {
  * Completed means a recorded actual dispatch on or before the as-of date,
  * irrespective of whether it met its plan. It is not an on-time metric.
  *
- * Only unambiguous membership in the six main sites enters this presentation.
- * Other/blank/multiple sites remain available in scopedOutSiteRecords. The
- * four coverage buckets partition the scoped submissions; their sum plus
- * scopedOutSiteCount equals the globally filtered identified submissions.
- * Review reason counts can overlap; site counts concern chart records only.
+ * Site cards only include records allocated to exactly one main site.
+ * With the Site filter at All, a confirmed LM dispatch without a site
+ * contributes to the chart and its drill-through, but never to a site card.
+ * The four coverage buckets plus scopedOutSiteCount partition all IDs.
  */
 export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
  const base = baseSummary || {};
  const now = new Date();
  const today = Number.isFinite(base.today) ? base.today : Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
  const year = Number.isInteger(base.year) ? base.year : new Date(today).getUTCFullYear();
+ const allSites = !base.siteFilter || base.siteFilter === '*';
  const chosenBaseline = baseline === 'original' ? 'original' : 'latest';
  const preferredPlanField = chosenBaseline === 'original' ? 'OriginalDispatch' : 'LatestDispatch';
  const categories = executiveCategories.map(category => ({...category}));
  const zero = () => categories.map(() => 0);
  const months = Array.from({length:12},zero), totals = zero(), records = [], reviewRecords = [], notRequiredRecords = [], outsideYearRecords = [], allRecords = [], scopedOutSiteRecords = [], sites = new Map(), reasonCounts = new Map();
  const groups = new Map();
- let unidentifiedSummaryRecords = 0;
+ let unidentifiedSummaryRecords = 0, unassignedCount = 0;
  for (const record of base.allRecords || []) {
   const id = String(record.id ?? '').trim();
   if (!id) { unidentifiedSummaryRecords++; continue; }
@@ -175,7 +175,14 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
    actualAfterPlan:actual.kind === 'date' && planDay !== null ? actual.day > planDay : null,
    actualAfterGrace:actual.kind === 'date' && planDay !== null ? actual.day > planDay+executiveGraceDays*calendarDay : null,
    reviewReasons:[],reviewReasonCodes:[]};
-  if (!site.isMainSite) {
+  // Apply the shared activity rules before either site or completion evidence.
+  if (source.stateExclusion) {
+   review(record,[{code:'inactive-work',label:source.stateExclusion}]);continue;
+  }
+  const notRequired = source.dispatchRequired?.kind === 'value' && source.dispatchRequired.value === false;
+  const completedWithoutSite = allSites && site.key === 'unassigned' && !notRequired &&
+   actual.kind === 'date' && actual.day <= today && new Date(actual.day).getUTCFullYear() === year;
+  if (!site.isMainSite && !completedWithoutSite) {
    scopedOutSiteRecords.push({...record,executiveLabel:'Outside six-main-site scope',executiveCoverageBucket:'scopedOutSite',outsideChart:true,
     scopeReason:site.key === 'unassigned' ? 'Site not recorded' : site.key === 'ambiguous' ? 'Multiple site associations' : 'Other site'});
    continue;
@@ -183,7 +190,7 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
   // The input contract is already one record per ID. Treat unexpected duplicate
   // summary records as an issue rather than choosing potentially conflicting data.
   if (sourceRecords.length > 1) {review({...record,duplicateSummaryRecords:sourceRecords},[{code:'duplicate-summary-record',label:'Multiple summary records share this submission ID; confirm the source evidence.'}]);continue;}
-  if (source.dispatchRequired?.kind === 'value' && source.dispatchRequired.value === false) {
+  if (notRequired) {
    const item = {...record,executiveLabel:'Dispatch not required',executiveCoverageBucket:'notRequired',outsideChart:true};
    notRequiredRecords.push(item);allRecords.push(item);continue;
   }
@@ -217,6 +224,7 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
   const month = new Date(reportingDay).getUTCMonth();
   const item = {...record,month,category,executiveLabel:categories[category].label,executiveCoverageBucket:'chart',outsideChart:false};
   records.push(item);allRecords.push(item);months[month][category]++;totals[category]++;
+  if (completedWithoutSite) {unassignedCount++;continue;}
   if (!sites.has(site.key)) sites.set(site.key,{...site,totals:zero(),months:Array.from({length:12},zero),total:0});
   const bucket = sites.get(site.key);
   if (site.label.localeCompare(bucket.label) < 0) {bucket.label=site.label;bucket.shortLabel=site.shortLabel;}
@@ -229,7 +237,7 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
  const coverage = {loadedDistinct:groups.size,scopedDistinct,scopedOutSite:scopedOutSiteRecords.length,chart:total,review:reviewRecords.length,notRequired:notRequiredRecords.length,outsideYear:outsideYearRecords.length,missingIdRows};
  return {year,today,baseline:chosenBaseline,planField:preferredPlanField,planBasisLabel:chosenBaseline === 'latest' ? 'LBE planned dispatch' : 'Initial planned dispatch',
   graceDays:executiveGraceDays,
-  scopeLabel:!base.siteFilter || base.siteFilter === '*' ? 'Six main sites' : 'Selected main sites',scopeSiteCodes:[...mainSites],loadedDistinct:groups.size,scopedDistinct,
+  scopeLabel:!allSites ? 'Selected main sites' : unassignedCount ? 'Main sites + completions without site' : 'Six main sites',scopeSiteCodes:[...mainSites],loadedDistinct:groups.size,scopedDistinct,
   categoryNote:'Late – In Progress means the plan plus seven calendar days has passed without confirmed dispatch; it does not prove that the work is unfinished.',
   // onTime is retained only as a legacy consumer alias for category zero. The
   // displayed metric is Completed and must never be described as timeliness.
@@ -237,7 +245,7 @@ export function summarizeExecutive(baseSummary,{baseline='latest'}={}) {
   siteCount:siteList.filter(site => site.isNamed).length,mainSiteCount:siteList.filter(site => site.isMainSite).length,sites:siteList,
   records,reviewRecords,reviewCount:reviewRecords.length,reviewReasons:[...reasonCounts.values()].sort((a,b) => a.key.localeCompare(b.key)),
   notRequiredRecords,notRequiredCount:notRequiredRecords.length,notRequiredInYearCount:notRequiredRecords.filter(record => record.reportingDay !== null && new Date(record.reportingDay).getUTCFullYear() === year).length,
-  outsideYearRecords,outsideYearCount:outsideYearRecords.length,unassignedCount:sites.get('unassigned')?.total || 0,multipleSiteCount:sites.get('ambiguous')?.total || 0,
+  outsideYearRecords,outsideYearCount:outsideYearRecords.length,unassignedCount,multipleSiteCount:sites.get('ambiguous')?.total || 0,
   scopedOutSiteRecords,scopedOutSiteCount:scopedOutSiteRecords.length,scopedOutSiteReasonCounts:{unassigned:scopedOutSiteRecords.filter(record=>record.siteKey==='unassigned').length,multiple:scopedOutSiteRecords.filter(record=>record.siteKey==='ambiguous').length,other:scopedOutSiteRecords.filter(record=>!['unassigned','ambiguous'].includes(record.siteKey)).length},
   missingIdRows,allRecords,coverage,sourceCoverage:base.coverage};
 }

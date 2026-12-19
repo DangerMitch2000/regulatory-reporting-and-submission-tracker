@@ -7,5 +7,5 @@ fs.writeFileSync('local-preview.html','<!doctype html><meta charset="utf-8"><tit
 
 // Catch collisions introduced when imported modules become one standalone script.
 new (require('vm').Script)(helper+logic+'\n'+executive+'\n'+ui+'\n'+app);
-fs.writeFileSync('roadmap-preview.html',fs.readFileSync('local-preview.html','utf8').replace('LOCAL REVIEW · Synthetic demonstration data · Not published','ROADMAP 1.7.0 · Synthetic demonstration data').replace('Roadmap local review — synthetic data','Roadmap 1.7.0 — synthetic demo'));
+fs.writeFileSync('roadmap-preview.html',fs.readFileSync('local-preview.html','utf8').replace('LOCAL REVIEW · Synthetic demonstration data · Not published','ROADMAP 1.8.0 · Synthetic demonstration data').replace('Roadmap local review — synthetic data','Roadmap 1.8.0 — synthetic demo'));
 

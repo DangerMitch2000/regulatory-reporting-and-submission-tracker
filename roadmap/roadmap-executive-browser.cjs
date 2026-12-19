@@ -27,7 +27,7 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
   row('EXEC-MULTISITE',{LatestDispatch:'2026-05-01',ActualDispatch:'2026-05-01',Site:'ADJ'}),
   row('EXEC-OTHER-SITE',{LatestDispatch:'2026-06-01',ActualDispatch:'2026-06-01',Site:'Other site'}),
   row('EXEC-PLAN-YEAR',{LatestDispatch:'2026-01-02',ActualDispatch:'2025-12-30'}),
-  row('EXEC-NO-LBE',{LatestDispatch:null,OriginalDispatch:'2026-07-01',ActualDispatch:'2026-07-01'}),
+  row('EXEC-NO-LBE',{LatestDispatch:null,OriginalDispatch:'2026-07-01',ActualDispatch:'2026-07-01',SubStatus:'Completed'}),
   row('EXEC-BAD-ACTUAL',{ActualDispatch:'not a date'}),
   row('EXEC-FUTURE-ACTUAL',{LatestDispatch:'2026-12-30',ActualDispatch:'2026-12-20'}),
   row('EXEC-STATUS-NO-ACTUAL',{SubStatus:'Completed'}),
@@ -39,7 +39,7 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
   row('EXEC-OTHER-UNIT',{ActualDispatch:'2026-12-10',BusinessUnit:'CMI'}),
   row('',{LatestDispatch:'2026-01-01'})
  ];
- const completedIDs=['EXEC-ON-LBE','EXEC-COMPLETED-LATE','EXEC-COMPLETED-DAY7','EXEC-COMPLETED-DAY8','EXEC-SCR','EXEC-NO-LBE'];
+ const completedIDs=['EXEC-ON-LBE','EXEC-COMPLETED-LATE','EXEC-COMPLETED-DAY7','EXEC-COMPLETED-DAY8','EXEC-SCR','EXEC-NO-LBE','EXEC-UNASSIGNED'];
  const chartIDs=[...completedIDs,'EXEC-LATE','EXEC-PENDING-DAY7','EXEC-PENDING-DAY8','EXEC-FUTURE-PLAN'];
  const reviewIDs=['EXEC-RO-APPROVAL','EXEC-BAD-ACTUAL','EXEC-FUTURE-ACTUAL','EXEC-STATUS-NO-ACTUAL','EXEC-EVIDENCE-NO-ACTUAL','EXEC-CONFLICT'];
  const worklist=()=>scope.locator('.executive-worklist'),records=()=>worklist().locator('tbody tr[data-submission-id]');
@@ -58,33 +58,43 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  assert.equal(await scope.getByRole('combobox',{name:'View',exact:true}).inputValue(),'executive','new visual opens its Executive view');
  assert.equal(await scope.getByRole('combobox',{name:'Business unit',exact:true}).inputValue(),'"ID"','Executive preserves ID default');
  assert.equal(await scope.getByRole('combobox',{name:'Theme',exact:true}).inputValue(),'dark','existing Dark preference remains the default');
- assert.deepEqual(await page.evaluate(()=>window.__roadmapTest.roles),['SubID','OriginalDispatch','LatestDispatch','ActualDispatch','ActualSubmission','ActualApproval','Site','BusinessUnit','SubStatus','ROStatus','DispatchRequired'],'all eleven role mappings remain unchanged');
- await send(fixture.flatMap(item=>[item,item]));await choose('Year','2026');await choose('Site','*');await choose('Dispatch required','all');
+ const appFields=['AppID','AppStatus'];
+ assert.deepEqual(await page.evaluate(()=>window.__roadmapTest.roles),['SubID','OriginalDispatch','LatestDispatch','ActualDispatch','ActualSubmission','ActualApproval','Site','BusinessUnit','SubStatus','ROStatus','DispatchRequired',...appFields],'application fields follow the original eleven mappings');
+ await send(fixture.flatMap(item=>[item,item]),false,appFields);await choose('Year','2026');await choose('Site','*');await choose('Dispatch required','all');
  assert.match(await executive().locator('h1').innerText(),/2026 LM Dispatch Overview/i);
- assert.match(await executive().locator('.exec-total-link').innerText(),/10 submissions/i);
+ assert.match(await executive().locator('.exec-total-link').innerText(),/11 submissions/i);
  assert.match(await executive().innerText(),/18 Dec 2026/);
  assert.match(await executive().locator('.exec-chart-basis').innerText(),/actual.*LBE.*initial/i);
- assert.deepEqual(await chartTotals(),{categories:[6,2,2],months:[2,0,1,0,0,2,1,0,0,0,1,3],total:10},'actual LM dispatch month for completed, planned month for open, and seven-day pending categories reconcile');
- assert.match(await executive().locator('.exec-average-label').innerText(),/2026 average: 0\.8/,'annual average includes all twelve calendar months');
- assert.ok(Math.abs(Number(await executive().locator('[data-executive-average]').getAttribute('data-value'))-10/12)<1e-10,'average line uses the exact total divided by twelve');
- assert.equal(await metric('completed'),6,'headline counts all confirmed dispatches, including completions after plan');
+ assert.deepEqual(await chartTotals(),{categories:[7,2,2],months:[2,0,1,1,0,2,1,0,0,0,1,3],total:11},'actual LM dates include April blank-site completion, pending work follows the seven-day rule');
+ assert.match(await executive().locator('.exec-average-label').innerText(),/2026 average: 0\.9/,'annual average includes all twelve calendar months');
+ assert.ok(Math.abs(Number(await executive().locator('[data-executive-average]').getAttribute('data-value'))-11/12)<1e-10,'average line uses the exact total divided by twelve');
+ assert.equal(await metric('completed'),7,'headline counts confirmed dispatches even after plan or with a blank site');
  assert.equal(await executive().locator('.exec-metrics [data-executive-metric]').count(),3,'compact summary shows each of the three dispatch categories');
- for(const [key,value,percentage]of [['completed',6,60],['late-in-progress',2,20],['in-progress',2,20]]){const item=executive().locator('[data-executive-metric="'+key+'"]');assert.equal(await metric(key),value,'visible summary count matches chart for '+key);assert.equal(Number(await item.getAttribute('data-count')),value,'summary count matches chart for '+key);assert.equal(Number(await item.getAttribute('data-percentage')),percentage,'summary percentage uses chart cohort for '+key);assert.match(await item.innerText(),new RegExp(percentage+'(?:\\.0)?%'),'category percentage remains visible');}
+ const expectedMetrics=[['completed',7],['late-in-progress',2],['in-progress',2]];
+ for(const [key,value]of expectedMetrics){
+  const percentage=value/chartIDs.length*100,item=executive().locator('[data-executive-metric="'+key+'"]');
+  assert.equal(await metric(key),value,'visible summary count matches chart for '+key);
+  assert.equal(Number(await item.getAttribute('data-count')),value,'summary count matches chart for '+key);
+  assert.equal(Number(await item.getAttribute('data-percentage')),percentage,'summary percentage uses chart cohort for '+key);
+  assert.ok((await item.innerText()).includes(percentage.toFixed(1)+'%'),'category percentage remains visible');
+ }
  assert.equal(await executive().locator('[data-executive-metric="sites"]').count(),0,'redundant sites KPI does not take chart space');
  assert.doesNotMatch(await executive().innerText(),/Contributing sites/,'redundant contributing-sites headline is removed');
  assert.equal(await executive().locator('.exec-site').count(),6,'all six main site cards remain visible');
- assert.equal(await siteTotal(),10,'six site allocations sum to the same chart total');
- assert.equal(Number(await executive().locator('[data-executive-review-count]').getAttribute('data-executive-review-count')),6,'exceptions are kept separate from chart records');
+ assert.equal(await siteTotal(),10,'site cards exclude the confirmed completion without a recorded site');
+ assert.equal(Number(await executive().locator('[data-executive-review-count]').getAttribute('data-executive-review-count')),reviewIDs.length,'exceptions are kept separate from chart records');
  const labels=await executive().locator('.exec-legend-item').allTextContents();
  assert.deepEqual(labels.map(label=>label.trim()),['Completed','Late – In Progress','In Progress']);
  assert.doesNotMatch(await executive().innerText(),/On Time|Completed after plan/,'completed dispatches are not described as an unverified timeliness measure');
  assert.doesNotMatch(await executive().innerText(),/A year of shared delivery|One shared team effort/,'discarded slogans are absent');
- assert.match(await executive().innerText(),/2027 focus/);assert.match(await executive().innerText(),/New dashboards are in development/);
+ assert.deepEqual(await executive().locator('[data-exec-stat]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.execStat,n.dataset.count,n.dataset.leaders])),[['month','2','Jan,Jun'],['quarter','3','Q1,Q2'],['site','2','ABO']]);
+ assert.match(await executive().innerText(),/2027 focus/);assert.match(await executive().innerText(),/New dashboards/);
 
- await executive().locator('[data-executive-metric="total"]').click();await expectIDs(chartIDs,'all executive records are deduplicated within the six-site scope');
- await executive().getByRole('button',{name:'Completed: 6',exact:true}).click();await expectIDs(completedIDs,'completed legend drills into all confirmed actual dispatches regardless of timing');
+ await executive().locator('[data-executive-metric="total"]').click();await expectIDs(chartIDs,'annual total includes a blank-site completion exactly once');
+ await executive().getByRole('button',{name:'Completed: 7',exact:true}).click();await expectIDs(completedIDs,'completed legend drills into all confirmed actual dispatches regardless of timing');
+ await executive().locator('.exec-monthly-svg rect[data-month="3"][data-category="0"]').click();await expectIDs(['EXEC-UNASSIGNED'],'April drill-through contains the blank-site completion');
  await executive().locator('.exec-monthly-svg rect[data-month="0"][data-category="0"]').click();await expectIDs(['EXEC-ON-LBE','EXEC-COMPLETED-LATE'],'January includes January actuals with a February plan and excludes previous-year actuals with January plans');
- await executive().locator('.exec-monthly-svg rect[data-month="6"][data-category="0"]').click();await expectIDs(['EXEC-NO-LBE'],'a missing LBE does not hide a completed dispatch');
+ await executive().locator('.exec-monthly-svg rect[data-month="6"][data-category="0"]').click();await expectIDs(['EXEC-NO-LBE'],'a missing LBE does not hide a confirmed dispatch');
  await executive().locator('.exec-metrics [data-executive-metric="late-in-progress"]').click();await expectIDs(['EXEC-LATE','EXEC-PENDING-DAY8'],'compact late summary drills into its exact category');
  await executive().locator('.exec-metrics [data-executive-metric="in-progress"]').click();await expectIDs(['EXEC-PENDING-DAY7','EXEC-FUTURE-PLAN'],'compact in-progress summary drills into its exact category');
  await executive().locator('.exec-monthly-svg rect[data-month="11"][data-category="1"]').click();await expectIDs(['EXEC-PENDING-DAY8'],'pending becomes late on day 8');
@@ -92,8 +102,8 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await executive().locator('.exec-monthly-svg [data-month="5"][data-category="*"]').click();await expectIDs(['EXEC-COMPLETED-DAY7','EXEC-COMPLETED-DAY8'],'month drill includes both confirmed completions and excludes other sites');
  const scarborough=executive().locator('.exec-site').filter({hasText:'SCR'});assert.equal(await scarborough.count(),1,'two SCR aliases produce one site card');
  await scarborough.locator('.exec-site-total').click();await expectIDs(['EXEC-SCR'],'SCR aliases count once');
- assert.equal(await executive().locator('.exec-additional-site').count(),0,'unassigned, other and multiple-site allocations are outside the executive slide');
- assert.doesNotMatch(await executive().innerText(),/Unassigned|Multiple sites|Other site/,'executive slide does not mix other allocations into its six-site scope');
+ assert.equal(await executive().locator('.exec-additional-site').count(),0,'no additional site tile on the executive slide');
+ assert.doesNotMatch(await executive().innerText(),/Unassigned|Multiple sites|Other site/,'the slide only shows the six assigned site cards');
  await executive().locator('[data-executive-review-count]').click();await expectIDs(reviewIDs,'review keeps conflicting plans, future or invalid actuals and contradictory evidence including an RO approval without dispatch');
  await close();
 
@@ -111,15 +121,35 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await worklist().getByRole('button',{name:'Copy IDs',exact:true}).click();assert.equal(await page.evaluate(()=>window.executiveCopies.at(-1)),'EXEC-ON-LBE');
  await search.fill('');await expectIDs(chartIDs,'cleared search restores all executive IDs');await close();
 
- // Inference is operational evidence only and must not invent executive actuals.
+ // The aligned chart and its details must agree with the Executive ID sets.
+ const chartScope=scope.getByRole('combobox',{name:'Chart scope',exact:true});
+ const operationalIDs=()=>scope.locator('.submission-worklist tbody tr[data-submission-id]').evaluateAll(rows=>rows.map(item=>item.dataset.submissionId).sort());
  await choose('View','overview');
+ assert.equal(await chartScope.inputValue(),'aligned','Overview defaults to Executive membership');
+ assert.equal(await scope.getByRole('checkbox',{name:'Include inferred dispatches'}).count(),0,'inference is not offered for aligned dispatches');
+ await scope.locator('.chart-total').click();
+ assert.deepEqual(await operationalIDs(),chartIDs.slice().sort(),'Overview includes the blank-site completion and uses exactly the eleven executive dispatches');
+ await scope.locator('.category-summary button[data-category="0"]').click();
+ assert.deepEqual(await operationalIDs(),completedIDs.slice().sort(),'aligned confirmed drill-through contains the same IDs in both views');
+ await scope.locator('.category-summary button[data-category="1"]').click();
+ assert.deepEqual(await operationalIDs(),['EXEC-FUTURE-PLAN','EXEC-PENDING-DAY7'],'aligned open category keeps day seven within grace');
+ await scope.locator('.category-summary button[data-category="2"]').click();
+ assert.deepEqual(await operationalIDs(),['EXEC-LATE','EXEC-PENDING-DAY8'],'aligned overdue category starts on day eight');
+ await choose('View','status');
+ assert.equal(await chartScope.inputValue(),'aligned');
+ await choose('Status review scope','all');
+ assert.deepEqual(await operationalIDs(),chartIDs.slice().sort(),'Status review uses the same aligned chart population');
+ await choose('View','overview');
+ // Inference is operational evidence only and must not invent executive actuals.
+ await choose('Chart scope','full');
  await scope.getByRole('checkbox',{name:'Include inferred dispatches',exact:true}).check();
  await choose('View','executive');
- assert.deepEqual((await chartTotals()).categories,[6,2,2]);
+ assert.deepEqual((await chartTotals()).categories,[7,2,2]);
  await choose('View','overview');
+ assert.equal(await chartScope.inputValue(),'full','operational selection survives an Executive visit');
  await scope.getByRole('checkbox',{name:'Include inferred dispatches',exact:true}).uncheck();
  await choose('View','executive');
- await choose('Business unit','*');assert.equal((await chartTotals()).total,11,'shared BU filters apply to executive cohort');await choose('Business unit','"ID"');
+ await choose('Business unit','*');assert.equal((await chartTotals()).total,12,'shared BU filters apply to executive cohort');await choose('Business unit','"ID"');
  await choose('Site','site:ABO');await executive().locator('[data-executive-metric="total"]').click();await expectIDs(['EXEC-ON-LBE','EXEC-NO-LBE'],'executive site filtering does not reallocate multi-site submissions');await close();await choose('Site','*');
  // Different submissions can use different spellings of the same site. The
  // top filter must select the same union as the combined Scarborough card.
@@ -136,8 +166,8 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await choose('Site','*');await send(fixture);
  await choose('View','overview');assert.equal(await scope.getByRole('combobox',{name:'Site',exact:true}).inputValue(),'site:SCR','operational raw-site choice survives an executive visit');await choose('Site','*');assert.equal(await scope.locator('.overview-chart').count(),1,'original operational Overview remains available');
  await scope.locator('.chart-total').click();
- const operationalIDs=await scope.locator('.submission-worklist tbody tr[data-submission-id]').evaluateAll(rows=>rows.map(item=>item.dataset.submissionId));
- for(const id of ['EXEC-UNASSIGNED','EXEC-MULTISITE','EXEC-OTHER-SITE'])assert.ok(operationalIDs.includes(id),'operational Overview retains '+id);
+ const fullIDs=await operationalIDs();
+ for(const id of ['EXEC-UNASSIGNED','EXEC-MULTISITE','EXEC-OTHER-SITE'])assert.ok(fullIDs.includes(id),'operational Overview retains '+id);
  await choose('View','status');assert.equal(await scope.locator('.status-chart').count(),1,'operational Status review remains available');await choose('View','executive');
 
  // Both themes and screenshot mode use the same cohort, with no slide scrolling.
@@ -148,7 +178,7 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
   for(const [width,height]of [[1600,900],[1440,810],[1024,768],[800,650]]){
    await page.setViewportSize({width:Math.max(width+40,900),height:Math.max(height+80,800)});await resize(width,height);
    const normal=await root.evaluate(element=>({client:element.clientWidth,scroll:element.scrollWidth}));assert.ok(normal.scroll<=normal.client+1,theme+' executive root does not overflow horizontally at '+width);
-   assert.equal((await chartTotals()).total,10);
+   assert.equal((await chartTotals()).total,11);
    const typography=await executive().evaluate(element=>({body:getComputedStyle(element).fontFamily,title:getComputedStyle(element.querySelector('h1')).fontFamily,weight:getComputedStyle(element.querySelector('h1')).fontWeight}));
    assert.match(typography.body,/Wallace Sans/);assert.match(typography.title,/Wallace Sans Light/);assert.equal(typography.weight,'300');
    await scope.getByRole('button',{name:'Screenshot mode',exact:true}).click();
@@ -162,8 +192,8 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
    await page.waitForFunction(()=>{const toolbar=document.querySelector('.executive-capture-toolbar');return !toolbar||Number(getComputedStyle(toolbar).opacity)<=.01;});
    assert.equal(await executive().getAttribute('class').then(value=>value.includes('executive-screenshot')),true);
    assert.equal(await root.locator('.dispatch-diagnostics,[data-diagnostic-scope],.exec-review-link,.exec-scope-note').count(),0,'diagnostics stay off the presentation slide');
-   assert.equal((await chartTotals()).total,10,'screenshot keeps the same executive cohort');assert.equal(await siteTotal(),10);
-   assert.deepEqual(await executive().locator('.exec-metrics [data-percentage]').evaluateAll(items=>items.map(item=>[Number(item.dataset.count),Number(item.dataset.percentage)])),[[6,60],[2,20],[2,20]],'screenshot summary uses the same counts and percentages as the chart');
+   assert.equal((await chartTotals()).total,11,'screenshot keeps the same executive cohort');assert.equal(await siteTotal(),10);
+   assert.deepEqual(await executive().locator('.exec-metrics [data-percentage]').evaluateAll(items=>items.map(item=>[Number(item.dataset.count),Number(item.dataset.percentage)])),expectedMetrics.map(([,value])=>[value,value/chartIDs.length*100]),'screenshot summary uses the same counts and percentages as the chart');
    const geometry=await root.evaluate(element=>{const panel=element.querySelector('.executive-overview'),header=panel.querySelector('.exec-header'),metrics=panel.querySelector('.exec-metrics'),chart=panel.querySelector('.exec-chart-plot'),svg=panel.querySelector('.exec-monthly-svg'),bounds=element.getBoundingClientRect(),pb=panel.getBoundingClientRect(),cb=chart.getBoundingClientRect(),sb=svg.getBoundingClientRect();return {width:element.clientWidth,scrollWidth:element.scrollWidth,height:element.clientHeight,scrollHeight:element.scrollHeight,headerHeight:header.getBoundingClientRect().height,metricsHeight:metrics.getBoundingClientRect().height,panelBottom:pb.bottom-bounds.top,plotWidth:cb.width,plotHeight:cb.height,svgWidth:sb.width,svgHeight:sb.height};});
    assert.ok(geometry.scrollWidth<=geometry.width+1,'screenshot fits horizontally: '+JSON.stringify(geometry));
    if(width>=1440){assert.ok(geometry.scrollHeight<=geometry.height+2,'16:9 screenshot fits vertically: '+JSON.stringify(geometry));assert.ok(geometry.headerHeight<=geometry.height*.16&&geometry.metricsHeight<=70,'compact header and category row preserve chart space: '+JSON.stringify(geometry));assert.ok(geometry.plotHeight>=geometry.height*.35,'large monthly plot keeps useful height: '+JSON.stringify(geometry));}
@@ -245,6 +275,50 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  assert.equal((await chartTotals()).total,72,'returning from Diagnostics preserves the selected ARDG scope');
  await choose('Site','*');
 
+ // State exclusions take priority over an actual dispatch and blank-site inclusion.
+ // Use more than a page of duplicated rows to validate the reason totals and drill.
+ const dispatched={ActualDispatch:'2026-03-01',AppID:'APP-LIVE',AppStatus:'Active'};
+ const inactive=series(27,'STATE-OFF-',()=>({...dispatched,SubStatus:'Inactive'}));
+ const excluded=[
+  ...inactive,ardg('STATE-WITHDRAWN',{...dispatched,Site:null,SubStatus:'Withdrawn'}),
+  ardg('STATE-INACTIVE-OPEN',{SubStatus:'Inactive'}),ardg('STATE-WITHDRAWN-OPEN',{SubStatus:'Withdrawn'}),
+  ardg('STATE-APP',{AppID:'APP-STOPPED',AppStatus:'Inactive'}),
+  ardg('STATE-SHARED-APP',{AppID:'APP-STOPPED',AppStatus:null})
+ ];
+ const active=[ardg('KEPT-ASSIGNED',{...dispatched,AppID:'APP-HISTORICAL',AppStatus:'Inactive'}),ardg('KEPT-BLANK',{...dispatched,Site:null}),ardg('KEPT-OPEN',{LatestDispatch:'2026-12-30'})];
+ const retained=active.map(item=>item.SubID).sort();
+ const stateFixture=[...active,...excluded].flatMap(item=>[item,item]);
+ await send(stateFixture);
+ assert.deepEqual((await chartTotals()).categories,[2,0,1],'exclude inactive and withdrawn submissions, keep confirmed LM dispatches despite later parent status');
+ assert.equal(await siteTotal(),2,'an active completion without site is in the chart only');
+ await executive().locator('[data-executive-metric="total"]').click();await expectIDs(retained,'Executive state exclusions');await close();
+ await choose('View','overview');
+ for(const selection of ['aligned','full']){
+  await choose('Chart scope',selection);await scope.locator('.chart-total').click();
+  assert.deepEqual(await operationalIDs(),retained,selection+' excludes the same inactive and withdrawn records');
+  await choose('View','status');await choose('Status review scope','all');
+  assert.deepEqual(await operationalIDs(),retained,'status review excludes inactive and withdrawn records in '+selection);
+  await choose('View','overview');
+ }
+ await choose('View','diagnostics');
+ await compareCounts('all',[3,3,0]);await compareCounts('completed',[2,2,0]);
+ assert.equal(await scopeButton('stateExcluded').getAttribute('data-count'),String(excluded.length),'state exclusions are distinct submission IDs');
+ await scopeButton('stateExcluded').click();
+ const mostCommon=panel.locator('.diagnostic-reasons button[data-diagnostic-top-reason]').first();
+ assert.equal(await mostCommon.getAttribute('data-count'),'28','reason count is calculated before paging');
+ await mostCommon.click();
+ const inactivePage=await diagnosticsIDs();
+ assert.ok(inactivePage.length>0&&inactivePage.length<28&&inactivePage.every(id=>id.startsWith('STATE-OFF-')||id==='STATE-INACTIVE-OPEN'),'reason button filters the paginated worklist');
+ await reasons.selectOption('');await query.fill('APP-STOPPED');
+ assert.deepEqual(await diagnosticsIDs(),['STATE-APP','STATE-SHARED-APP'],'an inactive application state on a separate row is respected for a linked submission');
+ await panel.locator('[data-submission-id="STATE-APP"] .record-toggle').click();
+ const appDetail=panel.locator('[data-detail-for="STATE-APP"]');
+ assert.match(await appDetail.innerText(),/APP-STOPPED/);assert.match(await appDetail.innerText(),/Inactive/i);
+ await choose('View','executive');
+ await send(stateFixture,false,appFields);
+ await executive().locator('[data-executive-metric="total"]').click();
+ await expectIDs([...retained,'STATE-APP','STATE-SHARED-APP'],'without application fields, only recorded submission states can exclude work');await close();
+
  // An honest empty or partial scope is not silently broadened to all data.
  await send([row('NO-ID',{BusinessUnit:'CMI'})]);assert.equal((await chartTotals()).total,0);assert.equal(await scope.getByRole('combobox',{name:'Business unit',exact:true}).inputValue(),'"ID"');
  assert.deepEqual(await executive().locator('.exec-metrics [data-percentage]').evaluateAll(items=>items.map(item=>[Number(item.dataset.count),Number(item.dataset.percentage)])),[[0,0],[0,0],[0,0]],'empty cohort has zero counts and percentages');assert.doesNotMatch(await executive().locator('.exec-metrics').innerText(),/NaN|Infinity/);for(const item of await executive().locator('.exec-metrics [data-percentage]').all())assert.match(await item.innerText(),/0(?:\.0)?%/,'empty percentage is shown as zero');
@@ -266,5 +340,5 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await executive().locator('[data-executive-metric="total"]').click();assert.equal((await ids()).length,30,'large executive drill keeps DOM paged');assert.ok(await root.locator('*').count()<5000,'large executive result does not render ten thousand record rows');assert.ok(elapsed<10000,'10,000 executive submissions render within ten seconds ('+Math.round(elapsed)+'ms)');await close();
  await send(fixture);await resize(1440,800);await choose('Theme','dark');await page.clock.setFixedTime(new Date(originalTime));
  console.log('PASS ('+mode+'): Executive default; actual LM dispatch dates, LBE with initial fallback and grace period; reconciliation by submission; exact drill IDs and review evidence; SCR aliases; both themes, Wallace font stack and responsive screenshots; optional fields and partial delivery; 10,000 distinct / 30,000 joined executive rows ('+Math.round(elapsed)+'ms).');
- return {mode,chart:10,review:6,completed:6};
+ return {mode,chart:chartIDs.length,review:reviewIDs.length,completed:completedIDs.length};
 };

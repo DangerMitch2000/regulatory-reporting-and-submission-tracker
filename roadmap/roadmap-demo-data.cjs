@@ -22,6 +22,9 @@ module.exports = function demoDispatches(now=new Date()) {
   example('EARLIER',{ActualDispatch:(year-1)+'-12-21'}),example('NO-PLAN',{LatestDispatch:null}),
   example('INITIAL',{LatestDispatch:null,OriginalDispatch:date(8,3)}),
   example('OPTIONAL',{DispatchRequired:false}),example('NO-SITE',{Site:null,ActualDispatch:date(0,1)}),
+  example('INACTIVE',{SubStatus:'Inactive',ActualDispatch:date(0,1)}),
+  example('WITHDRAWN',{SubStatus:'Withdrawn'}),
+  example('INACTIVE-APP',{AppID:'DEMO-APP',AppStatus:'Inactive'}),
   example('OTHER-UNIT',{BusinessUnit:'CMI',Site:'ADJ'}));
  return rows;
 };

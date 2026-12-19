@@ -1,14 +1,18 @@
-# Dispatch Roadmap 1.7.0
+# Dispatch Roadmap 1.8.0
 
 ## Install or update
 
-In Power BI Desktop, choose **Visualizations → … → Import a visual from a file** and open **roadmap-2026-1.7.0.0.pbiviz**. Replace the existing Roadmap when prompted. The visual keeps its identity and all eleven field mappings. Check that **ActualDispatch** is mapped to the submission’s actual LM dispatch date.
+In Power BI Desktop, choose **Visualizations → … → Import a visual from a file** and open **roadmap-2026-1.8.0.0.pbiviz**. Replace the existing Roadmap when prompted. The visual keeps its identity and the original eleven mappings. Check that **ActualDispatch** uses the actual LM dispatch date and **Submission Status** uses the submission’s own state.
+
+To check inactive applications, add **Application ID** and **Application state** from the linked Application table. Map both together. Confirm the model relates each submission to the correct application before refreshing. Leaving these two fields unmapped disables the application check.
+
+To compare figures after refresh, use the same business unit, year, site and dispatch requirement in **Executive** and **Overview → Chart scope → Match Executive**. Compare the annual total and all three groups. **Diagnostics** deliberately compares the broader **Full Overview** against Executive so that you can still inspect the differences.
 
 The default view is **Executive**, with business unit **ID**, the current calendar year and the **Dark** theme. Choose **Light** for a white presentation slide. Filters and theme persist through ordinary resizing and updates in the same visual instance. Wallace Sans and Wallace Sans Light use local fallbacks when unavailable.
 
 ## Executive
 
-**Completed** counts distinct submissions with a recorded LM dispatch on or before the as-of date. A dispatch on 12 January 2026 counts in January 2026 even if the plan was in December 2025 or is missing. A December 2025 dispatch stays in 2025 even if it was planned for 2026. Timing against plan does not affect the green count.
+**Completed** counts distinct eligible submissions with a recorded LM dispatch on or before the as-of date. A dispatch on 12 January 2026 counts in January 2026 even if the plan was in December 2025 or is missing. A December 2025 dispatch stays in 2025 even if it was planned for 2026. Timing against plan does not affect the green count.
 
 | Colour | Dispatch group | Date used for the chart |
 | --- | --- | --- |
@@ -22,19 +26,29 @@ An authority submission, regulatory objective (RO) approval or registration cann
 
 ### Scope
 
-- Every identified submission counts once. The monthly bars, status percentages, site summaries, worklists and year average use the same records. The average divides the annual chart total by twelve, including empty months.
+- Each eligible submission counts once. The annual average divides the chart total by twelve, including empty months.
 - Executive includes submissions assigned to exactly one of **ABO, ADJ, ADK, AJG, ARDG and SCR**. The full name **Abbott Diagnostics Scarborough, Inc.** and **SCR** represent the same site. Matching ignores case and repeated whitespace.
-- Other, blank and unresolved multiple-site associations stay outside the executive chart. Explicit **Dispatch required = False** is excluded. Blank or unmapped requirement values do not imply False.
+- With **Site → All**, eligible completed dispatches with a blank site count in the headline, chart, average and record list. Only confirmed assignments appear in the site cards and site ranking. The site subtotal can therefore be smaller than the overall total. Selecting a site removes the blank-site exception.
+- Open work without a site, other sites and unresolved multiple-site associations stay outside the Executive chart. Explicit **Dispatch required = False** is excluded. Blank or unmapped requirement values do not imply False.
+- The busiest month, peak quarter and busiest named site use completed LM dispatches only. The site cards show completed and open work combined. Ties share the highest count.
 - Select a status, site, month, bar segment or annual total to inspect the matching submissions. Each expanded submission shows its source dates and the date used for the chart. The green figure is the completion count. The annual total includes both completed and open work.
+
+### Which states affect totals?
+
+- **Submission** — Inactive, Withdrawn, Cancelled and Canceled take precedence even with an actual date. A conflict involving one of those states stays out for review. A blank or unmapped state alone does not establish inactivity.
+- **Application** — The current parent state cannot establish the date it changed. An otherwise eligible dispatch completed in May stays in May if the application is now inactive. For open work, an inactive application excludes its linked submissions. A separate verified active application keeps a shared submission eligible. Conflicting or incomplete links with inactive evidence and no verified active link stay out for review. Blank application IDs cannot transfer a state to other submissions.
+- **Regulatory objective** — A later RO state cannot undo a recorded dispatch. RO approvals and authority submissions alone never establish an LM dispatch. Without an actual dispatch, later evidence or a terminal state such as HA Received keeps a submission out of the Executive plan.
 
 ## Diagnostics
 
 1. Set **Business unit**, **Year**, **Site** and **Dispatch required**. For example, choose **ID**, **2026**, **ARDG** and **All**.
 2. Choose **View → Diagnostics**. Start with **Completed LM dispatches** to compare confirmed dispatches only. Choose **All chart submissions** to include the open categories and any operational records marked dispatch not required.
-3. **Differences** lists IDs in just one view. The net change is Executive minus Overview. The number of differing IDs can be greater than the net change. Use **Overview only**, **Executive only**, **Both**, **Neither** or **All loaded** to inspect a specific group.
+3. **Differences** lists IDs in just one view. The net change is Executive minus Full Overview. The number of differing IDs can be greater than the net change. Use **Overview only**, **Executive only**, **Both**, **Neither** or **All loaded** to inspect a specific group.
 4. Filter by reason, search by ID or site, sort a heading, or expand an ID for dates, site associations and statuses. **Copy IDs** includes every matching page.
 
-Overview’s loaded count splits into chart, outside year, undated and excluded date issues. **Rows without ID** are reported separately because the visual cannot deduplicate them. A future dispatch date may appear as Dispatched in operational Overview. Both completed-only comparisons require an actual dispatch on or before the as-of date.
+5. **Excluded by state** lists excluded IDs across all loaded years. These are a subset of **Neither**. Select a reason to see its matching IDs. Reason counts cover all matching pages, with one primary reason per ID. Expand a record for linked applications and other evidence.
+
+**Rows without ID** are reported separately because the visual cannot deduplicate them. A future dispatch date may appear as Dispatched in Full Overview. Both completed-only comparisons require an actual dispatch on or before the as-of date.
 
 Diagnostics compares records delivered to the current visual. It cannot recover rows removed upstream or determine which records a separate historical slide contained. Partial delivery warnings remain visible, including in presentation mode. Diagnostics has no screenshot control.
 
@@ -55,6 +69,8 @@ Map raw date columns, not date hierarchies. Source columns do not need renaming.
 | SubStatus | Submission state from the Submission table |
 | ROStatus | State of the regulatory objective linked to that submission |
 | DispatchRequired | Submission Dispatch required: True, False or blank |
+| Application ID (AppID) | Optional unique application identifier on the submission’s linked path |
+| Application state (AppStatus) | Optional current state from that same Application table, paired with Application ID |
 
 Map state fields from the correct source tables; several tables can contain a column named state__v. RO state must not be substituted with application state. Missing mappings, recorded blanks and conflicting values remain distinguishable.
 
@@ -64,15 +80,15 @@ The automatic year follows the viewer's local calendar. Select a specific year t
 
 Dates remain calendar dates. ISO strings retain their written date and Power BI Date objects use UTC calendar components. Display formatting does not alter source values. Blank dates show a dash; invalid/conflicting values retain their source evidence in Details.
 
-Business unit, Year and Dispatch required are shared across views. Executive's Site selector uses the six canonical site names, combining SCR and its recognised full-name alias. Overview and Status review use the original site associations. The five exact site codes other than SCR carry over between views. Separate SCR or other raw site selections are retained independently. Diagnostics follows the site selector of the view you entered from.
+Business unit, Year and Dispatch required are shared across views. Executive and Match Executive use the six canonical site names, combining SCR and its recognised full-name alias. Full Overview uses the original site associations. The five exact site codes other than SCR carry over between views. Separate SCR or other raw site selections are retained independently. Diagnostics follows the site selector of the view you entered from.
 
-Site and Business unit filtering retain all delivered associations for the selected submission IDs so another membership row cannot hide conflicts. Selecting a site does not reassign an unresolved multi-site submission to that site. Executive subsequently applies its six-main-site rules; the operational views retain all site allocations. Report-level Power BI filters apply before data reaches the visual. Local controls do not cross-filter other report visuals.
+Site and Business unit filtering retain all delivered associations for the selected submission IDs so another membership row cannot hide conflicts. Selecting a site does not reassign an unresolved multi-site submission to that site. Full Overview retains all site allocations. Report-level Power BI filters apply before data reaches the visual. Local controls do not cross-filter other report visuals.
 
 ## Operational Overview and Status review
 
-These views retain the existing operational classification, broader site coverage and data checks. They also use actual dispatch first, with broader site and evidence rules. The inference control applies only to these operational views and starts off.
+**Chart scope** defaults to **Match Executive** in Overview and Status review. It uses the same IDs, months and seven-day rule as Executive. Choose **Full Overview** for broader site coverage, operational categories and optional inference. Inference starts off. State exclusions apply in both scopes.
 
-### Operational counting rules
+### Full Overview counting rules
 
 Each nonblank SubID counts once regardless of duplicate product or membership rows.
 
@@ -90,12 +106,14 @@ A submission associated with multiple distinct sites is allocated to **Multiple 
 
 ### Operational coverage and records outside the chart
 
-Coverage uses the shared filters and counts distinct identified submissions. These four mutually exclusive groups sum to the loaded distinct count:
+Coverage uses the shared filters. The following mutually exclusive groups sum to the loaded distinct count.
 
 - **Chart:** the chosen dispatch date falls in the selected year.
 - **Other years:** the chosen valid dispatch date belongs to another year.
 - **Undated:** no actual or planned dispatch date establishes a chart month.
 - **Excluded:** the date needed for classification is invalid or conflicting.
+- **Excluded by state** includes inactive submissions and other state exclusions across loaded years.
+- **Outside scope** appears in Match Executive for records only in the Full Overview chart.
 
 Rows without SubID are reported separately as rows, not submissions. Date issues and remediation lists can overlap coverage groups and must not be added to them.
 
@@ -133,4 +151,4 @@ Package from **roadmap/roadmap-2026/** using **npm run package -- --no-stats**. 
 
 Checks cover actual dispatch dates, blank-LBE fallback, submission-level diagnostics, seven-day boundaries, confirmed completion, six-site allocation/Scarborough aliases, distinct-count reconciliation, review evidence, exact drilldowns, the full-year average, source/packaged rendering, Light/Dark themes and responsive screenshot layouts. Existing checks continue covering operational classifications, year/reference-day separation, coverage, filters, sorting/copy/details, focus/scroll retention, partial/empty data and volume.
 
-Ordinary pushes and manual runs build and test artifacts. Publication requires either a manual run with **publish** enabled or a push whose commit message contains the exact version-specific marker **[publish roadmap-v1.7.0]**. Publication stages a draft and verifies uploaded bytes before making the preview public. A new version is required; existing public releases are never modified. Power BI Desktop/Service import and tenant-specific compatibility still require verification in the target environment.
+Ordinary pushes and manual runs build and test artifacts. Publication requires either a manual run with **publish** enabled or a push whose commit message contains the exact version-specific marker **[publish roadmap-v1.8.0]**. Publication stages a draft and verifies uploaded bytes before making the preview public. A new version is required; existing public releases are never modified. Power BI Desktop/Service import and tenant-specific compatibility still require verification in the target environment.

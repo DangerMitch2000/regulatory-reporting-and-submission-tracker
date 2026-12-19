@@ -24,17 +24,12 @@ function stackBar(site,categories,onSelect){
  if(!number(site.total))stack.classList.add('exec-empty-stack');return stack;
 }
 function renderSites(parent,summary,categories,onSelect){
- const sites=summary.sites||[],section=node('section',undefined,'exec-sites');section.setAttribute('aria-label','Site contribution');
- const heading=node('div',undefined,'exec-sites-heading');heading.append(node('h3','Across '+count(summary.siteCount)+' '+(number(summary.siteCount)===1?'site':'sites')),node('span','Distinct submissions'));section.append(heading);
- if(!sites.length){section.append(node('p','No sites in the selected plan.','exec-empty-sites'));parent.append(section);return;}
- const mainCodes=['ABO','ADJ','ADK','AJG','ARDG','SCR'];
- const codeFor=site=>String(site.shortLabel||site.label||'').trim().match(/^(ABO|ADJ|ADK|AJG|ARDG|SCR)(?:\b|\s|·)/i)?.[1]?.toUpperCase();
- const preferred=sites.filter(site=>mainCodes.includes(codeFor(site))).sort((a,b)=>mainCodes.indexOf(codeFor(a))-mainCodes.indexOf(codeFor(b)));
- const primary=(preferred.length?preferred:sites).slice(0,6),primaryKeys=new Set(primary.map(site=>site.key)),remaining=sites.filter(site=>!primaryKeys.has(site.key));
+ const primary=summary.sites||[],section=node('section',undefined,'exec-sites');section.setAttribute('aria-label','Site contribution');
+ const heading=node('div',undefined,'exec-sites-heading');heading.append(node('h3','By site'),node('span','Confirmed site assignments only'));section.append(heading);
+ if(!primary.length){section.append(node('p','No submissions assigned to a main site.','exec-empty-sites'));parent.append(section);return;}
  const grid=node('div',undefined,'exec-site-grid');grid.style.setProperty('--exec-site-columns',String(Math.max(1,primary.length)));
  primary.forEach(site=>{const card=node('div',undefined,'exec-site');card.setAttribute('data-executive-site',site.key);card.setAttribute('data-site',site.key);card.setAttribute('data-total',String(number(site.total)));const shortLabel=site.shortLabel||site.label||'Unassigned';const label=clickButton(shortLabel,'exec-site-label',site.label+': '+count(site.total)+' submissions',{scope:'chart',site:site.key},onSelect);label.title=site.label||shortLabel;const total=clickButton(count(site.total),'exec-site-total',site.label+': '+count(site.total)+' submissions',{scope:'chart',site:site.key},onSelect);total.setAttribute('data-executive-site-total',String(number(site.total)));card.append(label,total,stackBar(site,categories,onSelect));if(shortLabel!==site.label)card.append(node('span',site.label,'exec-site-full-label'));grid.append(card);});
  section.append(grid);
- if(remaining.length){const other=node('div',undefined,'exec-additional-sites');other.setAttribute('aria-label','Additional site allocations');remaining.forEach(site=>{const button=clickButton((site.shortLabel||site.label)+': '+count(site.total),'exec-additional-site',site.label+': '+count(site.total)+' submissions',{scope:'chart',site:site.key},onSelect);button.setAttribute('data-site',site.key);button.setAttribute('data-total',String(number(site.total)));button.title=(site.label||'Unassigned')+' — included in the chart total';other.append(button);});section.append(other);}
  parent.append(section);
 }
 function niceCeiling(max){if(max<=4)return 4;const rough=max/4,magnitude=10**Math.floor(Math.log10(rough));const step=[1,2,2.5,4,5,10].map(value=>value*magnitude).find(value=>value>=rough)||magnitude*10;return step*4;}
@@ -50,11 +45,54 @@ function drawChart(container,summary,categories,onSelect){
  const average=number(summary.total)/12,averageLine=shape('line',{x1:left,x2:width-right,y1:y(average),y2:y(average),class:'exec-average-line',role:'img','aria-label':summary.year+' average: '+average.toFixed(1)+'. Average monthly dispatch count across the full selected year ('+count(summary.total)+' ÷ 12), including zero months.','data-executive-average':average,'data-value':average});titleFor(averageLine,'Average monthly dispatch count across the full selected year ('+count(summary.total)+' ÷ 12), including zero months.');canvas.append(averageLine);
  canvas.append(shape('line',{x1:left,x2:width-right,y1:y(0),y2:y(0),class:'exec-baseline'}));container.append(canvas);
 }
+// Monthly and quarterly peaks use the full chart. A site can only lead on
+// completions with a confirmed assignment to that site.
+function completionStat(kind,entries,year){
+ const best=Math.max(0,...entries.map(entry=>entry.value));
+ const leaders=best?entries.filter(entry=>entry.value===best).map(entry=>entry.name):[];
+ const singleSite=kind==='site'&&entries.length===1;
+ const label={month:'Busiest month',quarter:'Strongest quarter',site:'Busiest site'}[kind];
+ const period=kind==='quarter'?' '+year:'';
+ let caption;
+ if(singleSite)caption=entries[0].name;
+ else if(!best)caption={month:'Monthly peak',quarter:'Quarterly peak',site:'Named sites'}[kind];
+ else if(leaders.length===1)caption=kind==='quarter'?'Peak · '+leaders[0]+period:label+' · '+leaders[0];
+ else if(leaders.length===2)caption=leaders.join(' / ')+period+' tied';
+ else caption=count(leaders.length)+' '+kind+'s tied'+(period?' in'+period:'');
+ const result=count(best)+' completed'+(leaders.length>1?' each':'');
+ const stat=node('div',undefined,'exec-stat');
+ stat.setAttribute('data-exec-stat',kind);stat.setAttribute('data-count',String(best));stat.setAttribute('data-leaders',leaders.join(','));
+ stat.append(node('span',caption),node('strong',result));
+ const detail=singleSite||!best?caption:label+' in '+year+' · '+leaders.join(', ');
+ stat.title=detail+' · '+result+' LM '+(best===1?'dispatch':'dispatches');
+ stat.setAttribute('role','group');stat.setAttribute('aria-label',stat.title);
+ return stat;
+}
 function renderNarrative(parent,summary){
  const panel=node('aside',undefined,'exec-narrative');panel.setAttribute('aria-label','Progress and next-year focus');
- const siteText=number(summary.siteCount)?count(summary.siteCount)+' '+(number(summary.siteCount)===1?'site':'sites'):'the selected scope';
- const sections=[['Progress overview','Power BI brings LM dispatches across '+siteText+' into one view of completed and open work.'],[String(Number(summary.year)+1)+' focus','New dashboards are in development to help teams spot trends and forecast workload.'],['Key takeaway','Sites can use the same dispatch records for monthly reporting and planning.']];
- sections.forEach(([heading,body])=>{const section=node('section');section.append(node('h3',heading),node('p',body));panel.append(section);});parent.append(panel);
+ const months=monthNames.map((name,index)=>({name,value:number(summary.months?.[index]?.[0])}));
+ const quarters=Array.from({length:4},(_,q)=>({name:'Q'+(q+1),value:months.slice(q*3,q*3+3).reduce((sum,m)=>sum+m.value,0)}));
+ const sites=(summary.sites||[]).map(site=>({name:site.shortLabel||site.label,value:number(site.totals?.[0])}));
+ const sections=[
+  ['Progress overview','Power BI tracks completed and open dispatches across sites.','month',months],
+  [String(Number(summary.year)+1)+' focus','New dashboards will help teams spot trends and forecast workload.','quarter',quarters],
+  ['Key takeaway','Sites can plan from the same monthly dispatch figures.','site',sites]
+ ];
+ for(const [heading,body,kind,entries] of sections){
+  const section=node('section');
+  section.append(node('h3',heading),node('p',body),completionStat(kind,entries,summary.year));
+  panel.append(section);
+ }
+ parent.append(panel);
+ return panel;
+}
+function fitNarrative(panel){
+ // Adapt only the sidebar to the space left by the existing chart layout.
+ // Measure the rendered text so a fallback font or tie cannot push down the site cards.
+ for(const mode of ['exec-narrative-compact','exec-narrative-brief','exec-narrative-minimal']){
+  if(panel.scrollHeight<=panel.clientHeight+1&&panel.scrollWidth<=panel.clientWidth+1)break;
+  panel.classList.add(mode);
+ }
 }
 
 /** Render the supplied executive summary without changing its cohort or totals.
@@ -71,7 +109,7 @@ export function renderExecutive(parent,summary,options={}){
  (summary.categories||[]).slice(0,3).forEach((category,index)=>{const value=number(summary.totals?.[index]),percentage=number(summary.total)?value/number(summary.total)*100:0,key=category.key||['completed','late-in-progress','in-progress'][index],metric=clickButton('','exec-metric',category.label+': '+count(value)+', '+percentage.toFixed(1)+'% of chart submissions',{scope:'chart',category:index},onSelect);metric.setAttribute('data-executive-metric',key);metric.setAttribute('data-count',String(value));metric.setAttribute('data-percentage',String(percentage));metric.style.setProperty('--exec-metric-colour',category.color||fallbackColours[index%fallbackColours.length]);metric.append(node('span',category.label,'exec-metric-label'),node('strong',count(value)),node('span',number(summary.total)?percentage.toFixed(1)+'%':'0%','exec-metric-percentage'));metrics.append(metric);});wrapper.append(metrics);
  const main=node('div',undefined,'exec-main'),chartSection=node('section',undefined,'exec-chart-section'),chartHeading=node('div',undefined,'exec-chart-heading'),chartTitle=node('div');chartTitle.append(node('h2','Monthly LM dispatches'),node('p','Actual dispatch for completed work · LBE or initial plan for open work','exec-chart-basis'),node('p',summary.year+' average: '+(number(summary.total)/12).toFixed(1),'exec-average-label'));chartHeading.append(chartTitle);
  const legend=node('div',undefined,'exec-legend');legend.setAttribute('aria-label','Dispatch status legend');categories.forEach(({category,index})=>{const entry=clickButton('','exec-legend-item',category.label+': '+count(summary.totals?.[index]),{scope:'chart',category:index},onSelect),dot=node('i');dot.style.background=category.color||fallbackColours[index%fallbackColours.length];entry.append(dot,node('span',category.label));legend.append(entry);});chartHeading.append(legend);chartSection.append(chartHeading);
- const plot=node('div',undefined,'exec-chart-plot');chartSection.append(plot);main.append(chartSection);renderNarrative(main,summary);wrapper.append(main);renderSites(wrapper,summary,categories,onSelect);
+ const plot=node('div',undefined,'exec-chart-plot');chartSection.append(plot);main.append(chartSection);const narrative=renderNarrative(main,summary);wrapper.append(main);renderSites(wrapper,summary,categories,onSelect);
  const footer=node('div',undefined,'exec-footer');footer.append(node('span','One count per submission · Completed by actual LM dispatch date','exec-counting-note'));
  if(!options.screenshot){
   const scopeParts=[];if(number(summary.notRequiredCount))scopeParts.push(count(summary.notRequiredCount)+' dispatch not required');if(number(summary.outsideYearCount))scopeParts.push(count(summary.outsideYearCount)+' outside '+summary.year);if(number(summary.missingIdRows))scopeParts.push(count(summary.missingIdRows)+' rows without ID');if(scopeParts.length)footer.append(node('span',scopeParts.join(' · '),'exec-scope-note'));
@@ -82,6 +120,7 @@ export function renderExecutive(parent,summary,options={}){
  // on resize; no global listener or detached timer is needed.
  const parentHeight=parent.clientHeight||0;
  if(options.screenshot&&parentHeight){const top=Math.max(0,wrapper.getBoundingClientRect().top-parent.getBoundingClientRect().top);wrapper.style.height=Math.max(440,parentHeight-top)+'px';}
+ fitNarrative(narrative);
  drawChart(plot,summary,categories,onSelect);
  return wrapper;
 }

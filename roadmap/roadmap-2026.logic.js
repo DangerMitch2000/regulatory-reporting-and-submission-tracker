@@ -2,7 +2,7 @@ import * as dispatchModule from '../shared/dispatch-required.js';
 const dispatchRequired=dispatchModule.default||dispatchModule;
 export const dateRoles=['OriginalDispatch','LatestDispatch','ActualDispatch','ActualSubmission','ActualApproval'];
 export const statusRoles=['SubStatus','ROStatus'];
-export const roles=['SubID',...dateRoles,'Site','BusinessUnit',...statusRoles,'DispatchRequired'];
+export const roles=['SubID',...dateRoles,'Site','BusinessUnit',...statusRoles,'DispatchRequired','AppID','AppStatus'];
 export const categories=['Dispatched','In Progress / Expected','Unconfirmed','Inferred','Dispatch not required'];
 export function viewingDay(now=new Date()){return Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());}
 // Date fields are calendar dates. ISO timestamps use their written YYYY-MM-DD,
@@ -43,9 +43,43 @@ function resolveStatus(values,mapped){
  if(entries.length>1)return {kind:'conflict',key:'conflict',label:'Conflicting values',values:entries.map(e=>e.label)};
  return {kind:'value',key:'value:'+JSON.stringify(entries[0].normalized),label:entries[0].label,values:[entries[0].label]};
 }
+const stateName=value=>String(value??'').trim().toLowerCase().replace(/[ _-]+/g,' ').replace(/ state$/,'');
+const inactiveSubmission=new Map([['inactive','Inactive'],['withdrawn','Withdrawn'],['cancelled','Cancelled'],['canceled','Cancelled']]);
+const applicationId=row=>String(row.AppID??'').trim();
+
+// Resolve links before any site or chart grouping. Blank IDs must never
+// connect otherwise unrelated records or lend them an inactive state.
+function applicationStates(rows,mapped) {
+ const index=new Map();
+ if(mapped.has('AppID'))for(const row of rows){
+  const id=applicationId(row);
+  if(!id)continue;
+  if(!index.has(id))index.set(id,[]);
+  index.get(id).push(row.AppStatus);
+ }
+ for(const [id,values] of index)index.set(id,resolveStatus(values,mapped.has('AppStatus')));
+ return index;
+}
+function dispatchStateExclusion(subStatus,appLinks,confirmed) {
+ const excluded=subStatus.values.map(v=>inactiveSubmission.get(stateName(v))).filter(Boolean);
+ if(excluded.length){
+  if(excluded.length!==subStatus.values.length)return 'Conflicting submission states including '+excluded[0];
+  return 'Submission · '+[...new Set(excluded)].sort().join(' / ');
+ }
+ // Today's parent state does not establish when the application became inactive.
+ if(confirmed||!appLinks.length)return '';
+ const states=appLinks.map(link=>new Set(link.status.values.map(stateName)));
+ // A separately verified active application keeps its own submission eligible.
+ if(states.some(s=>s.size===1&&s.has('active')))return '';
+ if(states.every(s=>s.size===1&&s.has('inactive')))return 'Application · Inactive';
+ if(states.some(s=>s.has('inactive')))return 'Application links need review · Inactive and conflicting or missing state';
+ return '';
+}
 export function summarize(rows,today=viewingDay(),includeInferred=false,businessUnit='*',options={}){
  const mappedRoles=options.mappedRoles===undefined?[...roles]:[...options.mappedRoles],mapped=new Set(mappedRoles);
  const dispatchFilter=options.dispatchRequired||'all',dispatchIndex=dispatchRequired.bySubmission(rows,mapped.has('DispatchRequired'));
+ const applications=applicationStates(options.applicationRows||rows,mapped);
+ let stateExcluded=0;
  const referenceYear=new Date(today).getUTCFullYear(),requestedYear=Number(options.year);
  const year=options.year!==null&&options.year!==undefined&&options.year!==''&&Number.isInteger(requestedYear)&&requestedYear>=100&&requestedYear<=9999?requestedYear:referenceYear;
  const years=[...new Set([referenceYear,...rows.flatMap(row=>dateRoles.map(field=>parseDay(row[field])).filter(date=>date.kind==='date').map(date=>new Date(date.day).getUTCFullYear()))])].sort((a,b)=>a-b);
@@ -77,10 +111,19 @@ export function summarize(rows,today=viewingDay(),includeInferred=false,business
   const required=dispatchIndex.get(id),notRequired=required.value===false;
   const names=siteNames(list),{siteKey,site}=siteInfo(names);
   const status={subStatus:resolveStatus(list.map(r=>r.SubStatus),mapped.has('SubStatus')),roStatus:resolveStatus(list.map(r=>r.ROStatus),mapped.has('ROStatus'))};
+  const appIds=applications.size?[...new Set(list.map(applicationId).filter(Boolean))].sort():[];
+  const appLinks=appIds.map(id=>({id,status:applications.get(id)}));
+  const appStatus=resolveStatus(appLinks.length?appLinks.flatMap(link=>link.status.values):list.map(r=>r.AppStatus),mapped.has('AppStatus'));
+  const stateExclusion=dispatchStateExclusion(status.subStatus,appLinks,dates.ActualDispatch.kind==='date'&&dates.ActualDispatch.day<=today);
   const reviewPlan=dates.LatestDispatch.kind==='blank'?dates.OriginalDispatch:dates.LatestDispatch;
   const dateValues=Object.fromEntries(dateRoles.map(field=>[field,[...new Set(list.map(r=>r[field]).filter(value=>value!==null&&value!==undefined&&value!=='').map(value=>value instanceof Date&&Number.isFinite(+value)?value.toISOString():String(value)))].sort()]));
-  const record={id,siteKey,site,sites:names,evidence,dateIssues:bad,dateValues,dates,dispatchRequired:required,reviewPlannedDay:reviewPlan.kind==='date'?reviewPlan.day:null,planState:reviewPlan.kind,missingActual:actualAbsent&&!notRequired,...status,
+  const record={id,siteKey,site,sites:names,evidence,dateIssues:bad,dateValues,dates,dispatchRequired:required,reviewPlannedDay:reviewPlan.kind==='date'?reviewPlan.day:null,planState:reviewPlan.kind,missingActual:actualAbsent&&!notRequired,...status,appIds,appLinks,appStatus,stateExclusion,
    ...Object.fromEntries(dateRoles.map(field=>[field[0].toLowerCase()+field.slice(1)+'Day',dates[field].kind==='date'?dates[field].day:null]))};
+  if(stateExclusion){
+   stateExcluded++;
+   allRecords.push({...record,month:null,category:null,chosenField:null,chosenDay:null,plannedDay:null,actualDay:record.actualDispatchDay,outsideChart:true,coverageBucket:'stateExcluded'});
+   continue;
+  }
   // Cleanup scope is independent of the inference toggle. Invalid/conflicting plans
   // are unusable but remain explicitly flagged. A valid plan in either field means
   // this is NOT a no-usable-dispatch-date record, even if a higher-priority field fails.
@@ -102,8 +145,25 @@ export function summarize(rows,today=viewingDay(),includeInferred=false,business
  const total=totals.reduce((a,b)=>a+b,0);
  // Each identified submission occupies exactly one coverage bucket. Date issues
  // and cleanup panels can overlap these buckets; they are diagnostics, not sums.
- const coverage={loadedDistinct:groups.size,chart:total,outsideYear,undated,excluded:excluded.length,missingIdRows};
+ const coverage={loadedDistinct:groups.size,chart:total,outsideYear,undated,excluded:excluded.length,stateExcluded,missingIdRows};
  return {units,businessUnit,dispatchRequired:dispatchFilter,year,years,referenceYear,siteFilter,siteOptions,coverage,months,totals,total,average:total/12,percentages:totals.map(n=>total?n/total*100:0),missing,missingRecords,notRequiredOutside,notRequiredOutsideRecords,issues,excluded,outsideYear,undated,missingIdRows,distinct:groups.size,today,records,allRecords,sites:[...sites.values()].sort((a,b)=>a.label.localeCompare(b.label)),ambiguousSites,undatedInferred,includeInferred,mappedRoles};
+}
+// Reuse the Executive ID set, month and seven-day test. The operational
+// worklist indexes blue before orange, so adapt the indexes once here.
+export function alignedOverview(base,executive){
+ const remap=counts=>[counts[0],counts[2],counts[1],0,0];
+ const totals=remap(executive.totals);
+ const records=executive.records.map(record=>({...record,category:[0,2,1][record.category],
+  coverageBucket:'chart',chosenDay:record.reportingDay,chosenField:record.reportingField}));
+ const byId=new Map(records.map(record=>[record.id,record]));
+ const allRecords=base.allRecords.map(record=>byId.get(record.id)||
+  (record.coverageBucket==='chart'?{...record,month:null,category:null,coverageBucket:'outsideScope',outsideChart:true}:record));
+ const sites=executive.sites.map(site=>({...site,totals:remap(site.totals),months:site.months.map(remap)}));
+ const total=executive.total;
+ return {...base,aligned:true,includeInferred:false,sites,records,allRecords,totals,total,
+  months:executive.months.map(remap),average:total/12,percentages:totals.map(n=>total?n/total*100:0),
+  ambiguousSites:[],unassignedCount:executive.unassignedCount,
+  coverage:{...base.coverage,chart:total,outsideScope:base.total-total}};
 }
 function statusCounts(records,field){
  const buckets=new Map();

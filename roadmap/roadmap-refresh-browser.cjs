@@ -45,6 +45,7 @@ module.exports = async function checkRefresh({page, assert=nodeAssert, path=node
  await choose('Theme','dark');
  await send(fixture.flatMap(record=>[record,record]));
  await choose('Year','2026');await choose('Business unit','*');await choose('Site','*');await choose('Dispatch required','all');await choose('View','overview');
+ await choose('Chart scope','full');
  await scope.getByRole('checkbox',{name:'Include inferred dispatches'}).check();
  await expectTotal(8);
  assert.match(await scope.locator('.cleanup').textContent(),/: 1\./);
