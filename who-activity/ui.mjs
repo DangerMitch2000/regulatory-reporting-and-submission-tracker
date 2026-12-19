@@ -33,6 +33,152 @@ const niceMaximum = value => {
   return multiple * power * 4;
 };
 
+// The slide uses the already filtered, distinct milestone events. Never
+// compare an approval numerator against a submission denominator.
+function executiveHighlights(result, shortLabel) {
+  const highlights = [], year = result.years[1];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const actual = result.dateBasis === 'actual';
+  for (const metric of ['submissions', 'approvals']) {
+    const values = Array(12).fill(0);
+    for (const event of result.events) {
+      if (event.year === year && event.metric === metric) values[new Date(event.date).getUTCMonth()]++;
+    }
+    const peak = Math.max(...values);
+    if (!peak) continue;
+    const matches = months.filter((_, i) => values[i] === peak);
+    const periods = matches.length > 2 ? matches.length + ' months tied' : matches.join(' & ');
+    const label = metric === 'submissions' ? 'submissions' : 'RO approvals';
+    highlights.push({ value: number(peak), caption: (actual ? 'Peak ' : 'Peak planned ') + label, context: periods });
+  }
+  const metric = result.totals.approvals[1] ? 'approvals' : 'submissions';
+  const total = result.totals[metric][1];
+  const ranked = result.groups.filter(g => g.key.includes(':value:') && g[metric][1] > 0)
+    .sort((a,b) => b[metric][1] - a[metric][1]);
+  // Use only named groups. Don't break a tie at the edge of the ranking.
+  if (ranked.length >= 2 && total) {
+    const size = ranked.length > 2 && ranked[1][metric][1] > ranked[2][metric][1] ? 2 : 1;
+    const leaders = ranked.slice(0, size);
+    const share = leaders.reduce((sum,g) => sum + g[metric][1], 0);
+    const names = leaders.map(shortLabel).join(' + ');
+    if (leaders[size-1][metric][1] > ranked[size][metric][1] && names.length <= 26) {
+      const percent = (100 * share / total).toFixed(1).replace(/\.0$/, '');
+      const label = metric === 'approvals' ? 'RO approvals' : 'submissions';
+      highlights.push({ value: percent + '%', caption: 'Share of ' + (actual ? '' : 'planned ') + label, context: names });
+    }
+  }
+  return highlights;
+}
+
+function renderExecutive(root, result, ui) {
+  const { node, button, choose, yearLabel, basisSuffix, width, height, filtered, notices, heading, scopeLabel } = ui;
+  const { groups, state, years, dateBasis, dateBasisLabel } = result;
+  const bySite = state.groupBy === 'site', actual = dateBasis === 'actual';
+  const fullSCR = DEFAULT_SITES[5].toLowerCase();
+  const hasSCR = groups.some(g => g.label.toUpperCase() === 'SCR');
+  const shortLabel = g => {
+    if (bySite && g.label.toLowerCase() === fullSCR) return hasSCR ? 'Scarborough' : 'SCR';
+    if (g.key.endsWith(':multiple')) return bySite ? 'Multiple sites' : 'Multiple regions';
+    return g.label;
+  };
+  const unit = !result.mapped.BusinessUnit || state.unit === '*' ? 'All business units' : state.unit || NOT_RECORDED;
+  const scope = [unit, scopeLabel, actual ? 'Actuals through ' + result.asOfLabel : dateBasisLabel + ' · Full calendar years'];
+  const selections = [...filtered];
+  if (state.product !== '*') selections.push('Product: ' + state.product);
+  if (state.country !== '*') selections.push('Country: ' + (state.country || NOT_RECORDED));
+  if (state.submissionType !== '*') selections.push('Type: ' + state.submissionType);
+  const defaults = [...DEFAULT_SITES, ''];
+  if (state.sites !== '*' && (state.sites.length !== defaults.length || !defaults.every(name => state.sites.includes(name)))) {
+    selections.push('Sites: ' + (state.sites.map(value => value || 'Unassigned').join(', ') || 'None'));
+  }
+  if (selections.length) scope.push(selections.join(' · ').length > 76 ? 'Filters applied' : selections.join(' · '));
+  const subtitle = heading.querySelector('.who-subtitle');
+  subtitle.textContent = scope.join(' · ');
+  subtitle.title = selections.join(' · ');
+  if (selections.length) subtitle.setAttribute('aria-label', [unit, scopeLabel, ...selections].join(' · '));
+  root.style.setProperty('--exec-size', Math.max(12, Math.min(24, width / 78, height / 43)) + 'px');
+  if (height < 550 || width < 960) root.classList.add('who-exec-tight');
+  const slide = node('section', null, 'who-executive');
+  const chart = node('section', null, 'who-exec-chart');
+  chart.setAttribute('aria-label', bySite ? 'Milestones by site' : 'Milestones by commercial region');
+  const heads = node('div', null, 'who-exec-head');
+  const legend = node('div', null, 'who-exec-legend');
+  legend.append(node('h2', bySite ? 'Site' : 'Region'));
+  for (const i of [1, 0]) {
+    const item = node('span', null, 'who-legend-item who-year-' + i);
+    item.append(node('i'), root.ownerDocument.createTextNode(yearLabel(years[i])));
+    legend.append(item);
+  }
+  heads.append(legend);
+  const metrics = ['submissions', 'approvals'];
+  const period = year => actual && year < new Date(result.asOf).getUTCFullYear() && width >= 960 ? year + ' full year' : yearLabel(year);
+  const metricLabel = key => key === 'submissions' ? 'Submissions' : 'RO approvals';
+  const unavailable = key => result.scopeUnavailable || result.unavailableMetrics[key];
+  for (const metric of metrics) {
+    const column = node('div', null, 'who-exec-total');
+    column.append(node('h2', metricLabel(metric)));
+    for (const i of [1,0]) {
+      const year = years[i], value = unavailable(metric) ? 'Unavailable' : number(result.totals[metric][i]);
+      const item = button('', () => choose(metric, year), 'who-exec-kpi who-year-' + i,
+        yearLabel(year) + ' ' + metricLabel(metric) + basisSuffix + ': ' + value + '. Show records.');
+      item.disabled = !!unavailable(metric);
+      item.dataset.testid = 'metric-card'; item.dataset.metric = metric; item.dataset.year = year;
+      item.append(node('strong', item.disabled ? '—' : value, 'who-card-value'), node('span', period(year)));
+      column.append(item);
+    }
+    heads.append(column);
+  }
+  chart.append(heads);
+  const scale = groups.reduce((max,g) => Math.max(max, ...g.submissions, ...g.approvals), 1);
+  const rows = node('div', null, 'who-exec-rows');
+  for (const g of groups) {
+    const row = node('div', null, 'who-exec-row');
+    row.dataset.group = g.key;
+    if (!g.key.includes(':value:')) row.classList.add('who-exec-other');
+    const label = node('span', shortLabel(g), 'who-exec-name');
+    label.title = g.label;
+    row.append(label);
+    for (const metric of metrics) {
+      const pair = node('div', null, 'who-exec-pair');
+      if (unavailable(metric)) pair.append(node('span', '—'));
+      else for (const i of [1, 0]) {
+        const year = years[i], count = g[metric][i];
+        const description = g.label + ' · ' + yearLabel(year) + ' · ' + metricLabel(metric) + basisSuffix + ' · ' + number(count);
+        const bar = button('', () => choose(metric, year, g.key), 'who-exec-bar who-year-' + i, description + '. Show records.');
+        bar.title = description; bar.dataset.testid = 'chart-bar';
+        bar.dataset.group = g.key; bar.dataset.year = year; bar.dataset.metric = metric;
+        const fill = node('i');
+        fill.style.width = (100 * count / scale) + '%';
+        bar.append(fill, node('span', number(count)));
+        pair.append(bar);
+      }
+      row.append(pair);
+    }
+    rows.append(row);
+  }
+  if (!groups.length) rows.append(node('p', result.scopeUnavailable ? 'Map the required fields to show activity.' : 'No activity matches the selected dates and filters.', 'who-empty'));
+  chart.append(rows);
+  slide.append(chart);
+  const highlights = notices.size ? [] : executiveHighlights(result, shortLabel);
+  if (highlights.length) {
+    const facts = node('section', null, 'who-exec-facts');
+    facts.setAttribute('aria-label', yearLabel(years[1]) + ' highlights');
+    for (const fact of highlights) {
+      const item = node('div', null, 'who-exec-fact');
+      const detail = node('div');
+      detail.append(node('span', fact.caption), node('strong', fact.context));
+      item.append(node('strong', fact.value), detail);
+      facts.append(item);
+    }
+    slide.append(facts);
+  }
+  const foot = node('div', null, 'who-exec-foot');
+  foot.append(node('span', 'Each submission and each regulatory objective counts once.' + (bySite && groups.some(g => shortLabel(g) === 'SCR' && g.label.toLowerCase() === fullSCR) ? '  SCR = Scarborough.' : '')));
+  if (highlights.length) foot.append(node('span', 'Highlights for ' + yearLabel(years[1])));
+  slide.append(foot);
+  root.append(slide);
+}
+
 /** All record values are written as text. The host owns persisted state and external actions. */
 export function render(root, rows, options = {}) {
   const doc = root.ownerDocument;
@@ -241,6 +387,14 @@ export function render(root, rows, options = {}) {
 
   const appliedStates = STATE_FIELDS.filter(([role]) => isMapped(role) && stateFilters[role] != null && stateFilters[role] !== '*')
     .map(([role, label]) => `${label}: ${list(stateFilters[role]).map(value => value || NOT_RECORDED).join(', ') || 'None'}`);
+  if (state.capture) {
+    renderExecutive(root, result, { node, button, choose, yearLabel, basisSuffix, width,
+      height: options.height || root.clientHeight || 720, filtered: appliedStates, notices, heading, scopeLabel });
+    root.scrollTop = 0;
+    if (focused === 'capture') captureButton.focus({ preventScroll: true });
+    return result;
+  }
+
   if (appliedStates.length) {
     const summary = node('p', `Current-state filters · ${appliedStates.join(' · ')}`, 'who-applied-states');
     summary.setAttribute('data-testid', 'applied-state-filters'); root.append(summary);
@@ -269,9 +423,8 @@ export function render(root, rows, options = {}) {
     item.setAttribute('aria-pressed', String(state.groupBy === key)); groupButtons.append(item);
   }
   const chartControls = node('div', null, 'who-chart-controls');
-  chartControls.append(state.capture ? node('span', state.groupBy === 'site' ? 'By site' : 'By commercial region', 'who-chart-grouping-label') : groupButtons);
-  if (state.capture) chartControls.append(node('span', `Date basis: ${dateBasisLabel}`, 'who-basis-label'));
-  else {
+  chartControls.append(groupButtons);
+  {
     const basis = makeSelect(chartControls, 'Date basis', 'date-basis', dateBasis, Object.entries(UI_DATE_BASES).map(([key, label]) => ({ key, label })), value => filterChange({ dateBasis: value }), { all: false });
     basis.title = 'Count each submission or RO once in the year of its selected date. LBE means latest best estimate.';
   }
@@ -335,21 +488,11 @@ export function render(root, rows, options = {}) {
   scope.append(node('span', `Approvals: ${result.approvalBasisLabel || 'distinct ROs with actual approval dates'}.`));
   scope.append(node('span', `As of ${result.asOfLabel} · ${result.referenceSource || 'Reference date; not a source refresh timestamp'}.`));
   footer.append(scope);
-  const checks = focusKey(button(`Data checks · ${number(result.issues?.length)}`, () => change({ ...(state.capture ? { capture: false } : {}), detail: { type: 'issues' }, detailSearch: '', checkSeverity: 'all', page: 0 }), 'who-checks'), 'checks');
+  const checks = focusKey(button(`Data checks · ${number(result.issues?.length)}`, () => change({ detail: { type: 'issues' }, detailSearch: '', checkSeverity: 'all', page: 0 }), 'who-checks'), 'checks');
   checks.title = 'Review all mapped dates and states. This is a count of checks, not distinct records or confirmed errors.';
   checks.setAttribute('data-testid', 'data-checks'); footer.append(checks); root.append(footer);
 
-  if (state.capture) {
-    const selections = [];
-    if (state.product !== '*') selections.push(`Product: ${state.product}`);
-    selections.push(`Commercial region: ${scopeLabel}`);
-    if (state.country != null && state.country !== '*') selections.push(`Country: ${state.country || NOT_RECORDED}`);
-    if (state.submissionType !== '*') selections.push(`Type: ${state.submissionType}`);
-    if (state.sites !== '*') selections.push(`Selected sites: ${list(state.sites).map(site => site || 'Unassigned site').join(', ') || 'None'}`);
-    if (selections.length) root.append(node('p', selections.join(' · '), 'who-capture-filters'));
-  }
-
-  if (state.detail && !state.capture) {
+  if (state.detail) {
     const detail = state.detail;
     const isIssues = detail.type === 'issues';
     const panel = node('section', null, 'who-details'); panel.setAttribute('data-testid', 'details');
@@ -522,7 +665,7 @@ export function render(root, rows, options = {}) {
   }
 
   root.scrollTop = rootScroll;
-  if (state.detail && !state.capture && previousDetail !== detailSignature) {
+  if (state.detail && previousDetail !== detailSignature) {
     const details = root.querySelector('.who-details');
     const bounds = root.getBoundingClientRect();
     const target = details?.getBoundingClientRect();

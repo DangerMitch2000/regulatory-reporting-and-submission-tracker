@@ -91,6 +91,56 @@ async function runSuite(page,url,{screenshots=false,label='source'}={}) {
   await page.setViewportSize({width:700,height:700});await screenshot('compact-three-sites');
   await page.setViewportSize({width:1440,height:900});await page.evaluate(()=>testApi.resize(1440,820));
 
+  // The executive slide uses the same distinct milestones as the interactive
+  // chart, with a single shared label per active site across both metrics.
+  const executive=main.locator('.who-capture .who-executive');
+  const slideRows=executive.locator('.who-exec-row'),facts=executive.locator('.who-exec-facts');
+  await page.evaluate(()=>testApi.reset(testApi.sample(),{preferences:{capture:true}}));
+  assert.equal(await slideRows.count(),3,'undated sites stay out of sparse WHO slides');
+  await counts([32,46],[20,34]);
+  assert.equal(await facts.isVisible(),true);
+  const sparseFacts=await facts.innerText();
+  for(const [width,height] of [[1280,720],[1440,810]]) for(const theme of ['dark','light']) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(({width,height,theme})=>{
+      testApi.resize(width,height);
+      const base={BusinessUnit:'ID',CommercialRegion:'WHO',ActualSubmission:'2026-04-04',ActualApproval:'2026-06-05'};
+      const blank={...base,Site:'',SubID:'NO-SITE',ROID:'NO-SITE-RO'};
+      const shared={...base,SubID:'SHARED',ROID:'SHARED-RO'};
+      testApi.reset([...testApi.sixSiteSample(),blank,{...blank},{...shared,Site:'ADK'},{...shared,Site:'ABO'}],
+        {preferences:{theme,capture:true}});
+    },{width,height,theme});
+    const context=`${label}: ${theme} ${width}×${height}`;
+    assert.equal(await main.locator('.who-capture.who-'+theme).count(),1,context);
+    await counts([42,65],[24,47]);
+    assert.equal(await slideRows.count(),8,context+' shows all six sites and both assignment groups');
+    const labels=(await slideRows.allInnerTexts()).join(' ');
+    for(const name of ['ABO','ADJ','ADK','AJG','ARDG','SCR','Unassigned','Multiple'])assert.ok(labels.includes(name),context+' missing '+name);
+    assert.doesNotMatch(labels,/Abbott Diagnostics Scarborough/i);
+    assert.equal(await executive.locator('.who-exec-chart').isVisible(),true,context);
+    assert.equal(await facts.isVisible(),true,context);
+    assert.notEqual(await facts.innerText(),sparseFacts,context+' highlights respond to changed activity');
+    assert.match(await card('approvals',2026).getAttribute('aria-label'),/2026 YTD.*Approvals.*47/i);
+    assert.doesNotMatch(await card('approvals',2025).getAttribute('aria-label'),/YTD/i);
+    const overflow=await main.evaluate(host=>{
+      const boxes=[host,...host.querySelectorAll('.who-capture,.who-executive,.who-exec-chart,.who-exec-row,.who-exec-facts,.who-card')];
+      return boxes.filter(el=>el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)
+        .map(el=>[el.className||el.id,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]);
+    });
+    assert.deepEqual(overflow,[],context+' slide content fits without scrolling or clipping');
+    assert.match(await facts.innerText(),/63\.8%/,'two leading sites contribute 30 of the 47 RO approvals');
+    assert.match(await facts.innerText(),/ADK \+ ABO/);
+    if(width===1280)await screenshot('executive-'+theme);
+  }
+  await card('approvals',2026).focus();await page.keyboard.press('Enter');
+  assert.equal(await executive.count(),0,'keyboard drill returns to interactive mode');
+  assert.match(await detail.locator('.who-paging').textContent(),/1–20 of 47 records/);
+  await page.evaluate(()=>testApi.reset(testApi.sample(),{preferences:{capture:true},partial:true}));
+  assert.equal(await executive.isVisible(),true);
+  assert.equal(await main.getByTestId('notices').isVisible(),true,'a partial dataset is flagged in screenshot mode');
+  assert.match(await main.getByTestId('notices').textContent(),/partial/i);
+  await page.setViewportSize({width:1440,height:900});await page.evaluate(()=>testApi.resize(1440,820));
+
   // Dates, identity and assignment: status-only records never create historical milestones.
   await page.evaluate(()=>{
     const base={Site:'ABO',BusinessUnit:'ID',CommercialRegion:'WHO'};
@@ -418,6 +468,11 @@ async function main() {
     await page.screenshot({path:path.join(root,'verify','preview-dark.png'),fullPage:true});
     await page.getByRole('button',{name:'Six active sites',exact:true}).click();
     assert.equal(await page.getByTestId('chart-submissions').getByTestId('chart-group').count(),6);
+    await page.getByRole('button',{name:'Executive slide',exact:true}).click();
+    assert.equal(await page.locator('.who-exec-row').count(),6);
+    await page.mouse.move(1,1);
+    await page.evaluate(()=>{const note=document.createElement('span');note.textContent='Illustrative data';note.style.cssText='color:var(--who-muted);font-weight:600;align-self:center';document.querySelector('.who-header').append(note);});
+    await page.locator('#host').screenshot({path:path.join(root,'verify','year-end-preview.png')});
     await page.getByRole('button',{name:'Three active sites / reset',exact:true}).click();
     assert.equal(await page.getByTestId('chart-submissions').getByTestId('chart-group').count(),3);
   }

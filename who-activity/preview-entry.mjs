@@ -19,6 +19,11 @@ function draw() {
 }
 document.getElementById('three').onclick = () => {rows=sample(); state=defaultState(new Date(DEMO_NOW)); draw();};
 document.getElementById('six').onclick = () => {rows=sixSiteSample(); state=defaultState(new Date(DEMO_NOW)); draw();};
+document.getElementById('executive').onclick = () => {
+  rows = sixSiteSample();
+  state = { ...defaultState(new Date(DEMO_NOW)), capture:true, theme:'light' };
+  root.style.maxWidth='1440px'; root.style.height='810px'; draw();
+};
 document.getElementById('wide').onclick = () => {root.style.maxWidth='1440px'; root.style.height='820px'; draw();};
 document.getElementById('small').onclick = () => {root.style.maxWidth='700px'; root.style.height='700px'; draw();};
 new ResizeObserver(draw).observe(root);

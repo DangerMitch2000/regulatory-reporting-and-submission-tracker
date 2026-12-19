@@ -1,12 +1,9 @@
-# Submissions & Approvals 1.1.2
+# Submissions & Approvals 1.2.0
 
-Removes the optional Data as-of date field from the Power BI field wells and data mapping.
+**Screenshot mode now fits a widescreen executive slide.** Choose the region, business unit, years and date basis in the interactive view, then select **Screenshot mode**.
 
-- Yesterday is always the reference date, clearly labelled as a reference rather than a source refresh timestamp.
-- Removed extract-date checks and field-coverage entries. Data checks continue to cover the six milestone date fields and three current states.
-- Legacy as-of values cannot override the cutoff. Actual dates after yesterday remain excluded; valid future Initial and LBE plans remain eligible.
-- Other field wells, the visual identity, filtering and distinct Submission/RO counting rules remain unchanged.
+- See both years of submissions and RO approvals side by side, with a single label for each site or region. SCR stands for Scarborough.
+- The highlights show the later year's busiest months and the leading sites' or regions' share of activity. Each highlight follows the selected filters. Planned dates are labelled separately from actuals.
+- Select a total or bar to inspect the records. Press Escape or hover over the title and select **Interactive mode** to return.
 
-Import this package to replace the existing visual. The removed field no longer needs to be mapped. The README explains the reference-date behavior.
-
-The demo uses fictional data. This remains an uncertified preview; screenshot mode does not enable native Power BI PowerPoint/PDF export.
+This update preserves the existing field mappings, visual identity, filters and counting rules. Import the package in Power BI Desktop and confirm replacement. The public preview and demo use fictional data. The layout supports manual slide capture. Native Power BI export support is unchanged.

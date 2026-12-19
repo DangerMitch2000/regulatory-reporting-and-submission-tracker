@@ -78,7 +78,6 @@
 .who-footer{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;margin-top:10px}
 .who-scope{display:flex;flex-wrap:wrap;gap:3px 12px;color:var(--who-muted);font-size:max(13px,.85em);max-width:86%}
 .who-checks{padding:4px 8px;font-size:max(13px,.85em)}
-.who-capture-filters{font-size:max(13px,.85em);color:var(--who-muted);margin-top:6px!important}
 .who-details{margin-top:15px;border:1px solid var(--who-border);border-radius:5px;overflow:hidden;background:var(--who-panel)}
 .who-details-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--who-border)}
 .who-details-top .who-actions{justify-content:flex-end}
@@ -145,15 +144,78 @@
 .who-narrow .who-scope{max-width:100%}
 .who-narrow .who-details-top input[type=search]{width:100%}
 .who-narrow .who-coverage-fields{grid-template-columns:1fr}
-.who-capture .who-header{margin-bottom:16px}
-.who-capture .who-header .who-button{opacity:.65;font-size:max(13px,.8em);padding:3px 7px}
-.who-capture .who-chart-top{margin-top:4px}
+/* Slide layout. The chart takes the remaining height, with a legible minimum
+   per group for narrow panes and long commercial region lists. */
+.who-activity.who-capture{display:flex;flex-direction:column;gap:0;line-height:1.2;font-size:var(--exec-size);padding:.95em 1.55em .64em;font-variant-numeric:tabular-nums;--exec-accent:#63e2c1;--who-newer:#48c9a8;--who-older:#839fbe;--exec-rule:color-mix(in srgb,var(--who-border) 52%,transparent);--exec-label:14%;--exec-gap:2.1em;background:var(--who-bg)}
+.who-capture.who-light{--who-bg:#fff;--who-text:#132e46;--who-muted:#4a6278;--exec-accent:#007660;--who-newer:#008772;--who-older:#86a3c2;--who-panel:#edf6f6;--who-panel-2:#e1eeef}
+.who-capture.who-high-contrast{--exec-accent:var(--who-text)}
+.who-high-contrast .who-exec-bar.who-year-0 i{background:var(--who-bg);border-block:2px dashed var(--who-text)}
+.who-capture .who-header{margin:0;position:relative;padding-bottom:.65em;border-bottom:1px solid var(--who-border)}
+.who-capture .who-header h1{font-size:2.02em;letter-spacing:-.02em;font-weight:400}
+.who-capture .who-subtitle{margin-top:.22em!important;font-size:.95em;line-height:1.23;overflow-wrap:anywhere}
+.who-capture .who-actions{position:absolute;right:0;top:0;z-index:2}
+.who-capture .who-header .who-button{font-size:14px;opacity:0}
+.who-capture .who-header:hover .who-button,.who-capture .who-header .who-button:focus-visible{opacity:1}
+.who-capture .who-notices{margin:.5em 0;flex-shrink:0}
+.who-executive,.who-exec-chart,.who-exec-rows{display:flex;flex-direction:column;flex:1 0 auto;min-width:0}
+.who-exec-head,.who-exec-row{display:grid;grid-template-columns:var(--exec-label) repeat(2,minmax(0,1fr));align-items:center;column-gap:var(--exec-gap)}
+.who-exec-head{padding:.68em 0;border-bottom:1px solid var(--who-border)}
+.who-exec-head h2{font-size:1.16em}
+.who-exec-legend{display:grid;gap:.22em}
+.who-exec-legend .who-legend-item{font-size:.87em;color:var(--who-muted)}
+.who-exec-legend .who-legend-item i{border-radius:1px;width:1em;height:.65em}
+.who-exec-total{display:grid;grid-template-columns:auto 1fr;gap:.1em .75em;align-items:baseline}
+.who-exec-total h2{grid-column:span 2}
+.who-exec-total .who-exec-kpi{display:flex;align-items:baseline;gap:.44em;flex-wrap:wrap;text-align:left;background:transparent;border:0;padding:0;line-height:1.1}
+.who-exec-kpi .who-card-value{font-size:2.12em;line-height:1.1;letter-spacing:-.03em;color:var(--exec-accent)}
+.who-exec-kpi span{color:var(--who-muted);font-size:.9em}
+.who-exec-kpi.who-year-0{justify-self:start;margin-left:.75em;border-left:1px solid var(--who-border);padding-left:1.5em}
+.who-exec-tight .who-exec-kpi.who-year-0{margin-left:0;border-left:0;padding-left:0}
+.who-exec-kpi.who-year-0 .who-card-value{font-size:1.33em;color:var(--who-muted);font-weight:500}
+.who-exec-row{flex:1 0 2.85em;border-bottom:1px solid var(--exec-rule);padding:.14em 0;min-height:max-content}
+.who-exec-row:last-child{border:0}
+.who-exec-name{font-weight:600;overflow-wrap:anywhere;font-size:1.09em}
+.who-exec-other .who-exec-name{font-size:.94em;color:var(--who-muted);font-weight:500}
+.who-exec-pair{align-self:stretch;display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-width:0}
+.who-exec-pair .who-exec-bar{border:0;background:transparent;padding:0;display:flex;align-items:center;gap:.45em;flex:1 0 1.15em;max-height:2em;line-height:1.12;text-align:left;width:100%;padding-right:3.85em;font-weight:600}
+.who-exec-bar i{display:block;flex-shrink:0;height:68%;min-height:.66em;max-height:1.2em;border-radius:0 2px 2px 0;background:var(--who-newer)}
+.who-exec-bar span{min-width:max-content;white-space:nowrap}
+.who-exec-bar.who-year-0{color:var(--who-muted);font-weight:400}
+.who-exec-bar.who-year-0 span{font-size:.93em}
+.who-exec-bar.who-year-0 i{height:52%;min-height:.46em;max-height:.92em;background:var(--who-older)}
+.who-exec-facts{background:var(--who-panel);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:.75em 0;margin-top:.35em;border-top:2px solid var(--who-newer)}
+.who-exec-fact{display:flex;align-items:center;justify-content:center;padding:0 .58em;gap:.78em;overflow-wrap:anywhere}
+.who-exec-fact+.who-exec-fact{border-left:1px solid var(--who-border)}
+.who-exec-fact>strong{font-size:1.9em;letter-spacing:-.035em;color:var(--exec-accent);font-weight:600;white-space:nowrap}
+.who-exec-fact div{display:grid;gap:.2em}
+.who-exec-fact div span{font-size:.93em;color:var(--who-muted)}
+.who-exec-fact div strong{font-weight:600;font-size:1.05em}
+.who-exec-foot{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:max(12px,.82em);color:var(--who-muted);padding-top:.56em}
+.who-exec-tight.who-capture{padding:.6em 1em .5em;--exec-gap:1.3em}
+.who-exec-tight .who-header{padding-bottom:.44em}
+.who-exec-tight .who-header h1{font-size:1.73em}
+.who-exec-tight .who-exec-head{padding:.4em 0}
+.who-exec-tight .who-exec-row{flex-basis:2.56em}
+.who-exec-tight .who-exec-facts{padding:.53em 0}
+.who-exec-tight .who-exec-fact>strong{font-size:1.6em}
+.who-exec-tight .who-exec-foot{font-size:.9em}
+.who-exec-tight .who-exec-kpi .who-card-value{font-size:1.8em}
+.who-exec-tight .who-exec-kpi.who-year-0 .who-card-value{font-size:1.16em}
+.who-capture.who-narrow{--exec-label:24%;--exec-gap:.68em;font-size:12px;padding:.55em}
+.who-narrow .who-exec-total{display:flex;flex-direction:column;gap:.3em}
+.who-narrow .who-exec-head h2{font-size:1em}
+.who-narrow .who-exec-legend .who-legend-item{white-space:normal}
+.who-narrow .who-exec-pair .who-exec-bar{padding-right:3em;font-size:.95em}
+.who-narrow .who-exec-facts{grid-auto-flow:row;gap:.55em}
+.who-narrow .who-exec-fact{justify-content:flex-start;border:0}
+.who-narrow .who-exec-fact>strong{min-width:3.5em;text-align:right}
+.who-narrow .who-exec-fact div{display:flex;flex-wrap:wrap;gap:.4em}
 .who-high-contrast .who-year-1 .who-bar-fill{fill:var(--who-panel);stroke:var(--who-text);stroke-width:2;stroke-dasharray:4 2}
 .who-high-contrast .who-legend-item.who-year-1 i{background:var(--who-panel);border:2px dashed var(--who-text)}
 @media print{.who-activity{height:auto;overflow:visible}.who-actions,.who-filters,.who-more,.who-details{display:none}.who-activity{print-color-adjust:exact}}
 
 
-body{margin:0;padding:16px;background:#151b21;color:#e6ebf0;font:14px 'Wallace Sans','Segoe UI',Arial,sans-serif}body>nav{max-width:1440px;margin:0 auto 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}body>nav strong{margin-right:auto}body>nav button{font:inherit;color:inherit;border:1px solid #526171;border-radius:4px;background:#26323e;padding:6px 10px;cursor:pointer}#host{box-sizing:border-box;width:100%;max-width:1440px;height:820px;margin:auto;border:1px solid #465260}.demo-note{max-width:1440px;margin:12px auto;color:#bdc8d4;line-height:1.4}</style></head><body><nav aria-label="Fictional preview controls"><strong>Preview · fictional data</strong><button id="three">Three active sites / reset</button><button id="six">Six active sites</button><button id="wide">Wide</button><button id="small">Compact</button></nav><div id="host"></div><p class="demo-note">Illustration only — all IDs, products, dates and counts are fictional. Fixed example reference: 18 Nov 2026; selected years: 2025 and 2026. WHO means the WHO value in Commercial region. Blank regions need review and appear when All regions or Not recorded is selected. Totals describe delivered Velocity data, not a validation against source records.</p><script>(()=>{
+body{margin:0;padding:16px;background:#151b21;color:#e6ebf0;font:14px 'Wallace Sans','Segoe UI',Arial,sans-serif}body>nav{max-width:1440px;margin:0 auto 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}body>nav strong{margin-right:auto}body>nav button{font:inherit;color:inherit;border:1px solid #526171;border-radius:4px;background:#26323e;padding:6px 10px;cursor:pointer}#host{box-sizing:border-box;width:100%;max-width:1440px;height:820px;margin:auto;border:1px solid #465260}.demo-note{max-width:1440px;margin:12px auto;color:#bdc8d4;line-height:1.4}</style></head><body><nav aria-label="Fictional preview controls"><strong>Preview · fictional data</strong><button id="three">Three active sites / reset</button><button id="six">Six active sites</button><button id="executive">Executive slide</button><button id="wide">Wide</button><button id="small">Compact</button></nav><div id="host"></div><p class="demo-note">Illustration only — all IDs, products, dates and counts are fictional. Fixed example reference: 19 Nov 2026; selected years: 2025 and 2026. WHO means the WHO value in Commercial region. Blank regions need review and appear when All regions or Not recorded is selected. Totals describe delivered Velocity data, not a validation against source records.</p><script>(()=>{
 // Historical WHO activity: a submission belongs to SubID; an approval belongs to ROID.
 // Resolve identity dates before local filters, and allocate each activity only once.
 const DEFAULT_SITES = Object.freeze(['ABO', 'ADJ', 'ADK', 'AJG', 'ARDG', 'Abbott Diagnostics Scarborough, Inc.']);
@@ -506,6 +568,152 @@ const niceMaximum = value => {
   return multiple * power * 4;
 };
 
+// The slide uses the already filtered, distinct milestone events. Never
+// compare an approval numerator against a submission denominator.
+function executiveHighlights(result, shortLabel) {
+  const highlights = [], year = result.years[1];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const actual = result.dateBasis === 'actual';
+  for (const metric of ['submissions', 'approvals']) {
+    const values = Array(12).fill(0);
+    for (const event of result.events) {
+      if (event.year === year && event.metric === metric) values[new Date(event.date).getUTCMonth()]++;
+    }
+    const peak = Math.max(...values);
+    if (!peak) continue;
+    const matches = months.filter((_, i) => values[i] === peak);
+    const periods = matches.length > 2 ? matches.length + ' months tied' : matches.join(' & ');
+    const label = metric === 'submissions' ? 'submissions' : 'RO approvals';
+    highlights.push({ value: number(peak), caption: (actual ? 'Peak ' : 'Peak planned ') + label, context: periods });
+  }
+  const metric = result.totals.approvals[1] ? 'approvals' : 'submissions';
+  const total = result.totals[metric][1];
+  const ranked = result.groups.filter(g => g.key.includes(':value:') && g[metric][1] > 0)
+    .sort((a,b) => b[metric][1] - a[metric][1]);
+  // Use only named groups. Don't break a tie at the edge of the ranking.
+  if (ranked.length >= 2 && total) {
+    const size = ranked.length > 2 && ranked[1][metric][1] > ranked[2][metric][1] ? 2 : 1;
+    const leaders = ranked.slice(0, size);
+    const share = leaders.reduce((sum,g) => sum + g[metric][1], 0);
+    const names = leaders.map(shortLabel).join(' + ');
+    if (leaders[size-1][metric][1] > ranked[size][metric][1] && names.length <= 26) {
+      const percent = (100 * share / total).toFixed(1).replace(/\.0$/, '');
+      const label = metric === 'approvals' ? 'RO approvals' : 'submissions';
+      highlights.push({ value: percent + '%', caption: 'Share of ' + (actual ? '' : 'planned ') + label, context: names });
+    }
+  }
+  return highlights;
+}
+
+function renderExecutive(root, result, ui) {
+  const { node, button, choose, yearLabel, basisSuffix, width, height, filtered, notices, heading, scopeLabel } = ui;
+  const { groups, state, years, dateBasis, dateBasisLabel } = result;
+  const bySite = state.groupBy === 'site', actual = dateBasis === 'actual';
+  const fullSCR = DEFAULT_SITES[5].toLowerCase();
+  const hasSCR = groups.some(g => g.label.toUpperCase() === 'SCR');
+  const shortLabel = g => {
+    if (bySite && g.label.toLowerCase() === fullSCR) return hasSCR ? 'Scarborough' : 'SCR';
+    if (g.key.endsWith(':multiple')) return bySite ? 'Multiple sites' : 'Multiple regions';
+    return g.label;
+  };
+  const unit = !result.mapped.BusinessUnit || state.unit === '*' ? 'All business units' : state.unit || NOT_RECORDED;
+  const scope = [unit, scopeLabel, actual ? 'Actuals through ' + result.asOfLabel : dateBasisLabel + ' · Full calendar years'];
+  const selections = [...filtered];
+  if (state.product !== '*') selections.push('Product: ' + state.product);
+  if (state.country !== '*') selections.push('Country: ' + (state.country || NOT_RECORDED));
+  if (state.submissionType !== '*') selections.push('Type: ' + state.submissionType);
+  const defaults = [...DEFAULT_SITES, ''];
+  if (state.sites !== '*' && (state.sites.length !== defaults.length || !defaults.every(name => state.sites.includes(name)))) {
+    selections.push('Sites: ' + (state.sites.map(value => value || 'Unassigned').join(', ') || 'None'));
+  }
+  if (selections.length) scope.push(selections.join(' · ').length > 76 ? 'Filters applied' : selections.join(' · '));
+  const subtitle = heading.querySelector('.who-subtitle');
+  subtitle.textContent = scope.join(' · ');
+  subtitle.title = selections.join(' · ');
+  if (selections.length) subtitle.setAttribute('aria-label', [unit, scopeLabel, ...selections].join(' · '));
+  root.style.setProperty('--exec-size', Math.max(12, Math.min(24, width / 78, height / 43)) + 'px');
+  if (height < 550 || width < 960) root.classList.add('who-exec-tight');
+  const slide = node('section', null, 'who-executive');
+  const chart = node('section', null, 'who-exec-chart');
+  chart.setAttribute('aria-label', bySite ? 'Milestones by site' : 'Milestones by commercial region');
+  const heads = node('div', null, 'who-exec-head');
+  const legend = node('div', null, 'who-exec-legend');
+  legend.append(node('h2', bySite ? 'Site' : 'Region'));
+  for (const i of [1, 0]) {
+    const item = node('span', null, 'who-legend-item who-year-' + i);
+    item.append(node('i'), root.ownerDocument.createTextNode(yearLabel(years[i])));
+    legend.append(item);
+  }
+  heads.append(legend);
+  const metrics = ['submissions', 'approvals'];
+  const period = year => actual && year < new Date(result.asOf).getUTCFullYear() && width >= 960 ? year + ' full year' : yearLabel(year);
+  const metricLabel = key => key === 'submissions' ? 'Submissions' : 'RO approvals';
+  const unavailable = key => result.scopeUnavailable || result.unavailableMetrics[key];
+  for (const metric of metrics) {
+    const column = node('div', null, 'who-exec-total');
+    column.append(node('h2', metricLabel(metric)));
+    for (const i of [1,0]) {
+      const year = years[i], value = unavailable(metric) ? 'Unavailable' : number(result.totals[metric][i]);
+      const item = button('', () => choose(metric, year), 'who-exec-kpi who-year-' + i,
+        yearLabel(year) + ' ' + metricLabel(metric) + basisSuffix + ': ' + value + '. Show records.');
+      item.disabled = !!unavailable(metric);
+      item.dataset.testid = 'metric-card'; item.dataset.metric = metric; item.dataset.year = year;
+      item.append(node('strong', item.disabled ? '—' : value, 'who-card-value'), node('span', period(year)));
+      column.append(item);
+    }
+    heads.append(column);
+  }
+  chart.append(heads);
+  const scale = groups.reduce((max,g) => Math.max(max, ...g.submissions, ...g.approvals), 1);
+  const rows = node('div', null, 'who-exec-rows');
+  for (const g of groups) {
+    const row = node('div', null, 'who-exec-row');
+    row.dataset.group = g.key;
+    if (!g.key.includes(':value:')) row.classList.add('who-exec-other');
+    const label = node('span', shortLabel(g), 'who-exec-name');
+    label.title = g.label;
+    row.append(label);
+    for (const metric of metrics) {
+      const pair = node('div', null, 'who-exec-pair');
+      if (unavailable(metric)) pair.append(node('span', '—'));
+      else for (const i of [1, 0]) {
+        const year = years[i], count = g[metric][i];
+        const description = g.label + ' · ' + yearLabel(year) + ' · ' + metricLabel(metric) + basisSuffix + ' · ' + number(count);
+        const bar = button('', () => choose(metric, year, g.key), 'who-exec-bar who-year-' + i, description + '. Show records.');
+        bar.title = description; bar.dataset.testid = 'chart-bar';
+        bar.dataset.group = g.key; bar.dataset.year = year; bar.dataset.metric = metric;
+        const fill = node('i');
+        fill.style.width = (100 * count / scale) + '%';
+        bar.append(fill, node('span', number(count)));
+        pair.append(bar);
+      }
+      row.append(pair);
+    }
+    rows.append(row);
+  }
+  if (!groups.length) rows.append(node('p', result.scopeUnavailable ? 'Map the required fields to show activity.' : 'No activity matches the selected dates and filters.', 'who-empty'));
+  chart.append(rows);
+  slide.append(chart);
+  const highlights = notices.size ? [] : executiveHighlights(result, shortLabel);
+  if (highlights.length) {
+    const facts = node('section', null, 'who-exec-facts');
+    facts.setAttribute('aria-label', yearLabel(years[1]) + ' highlights');
+    for (const fact of highlights) {
+      const item = node('div', null, 'who-exec-fact');
+      const detail = node('div');
+      detail.append(node('span', fact.caption), node('strong', fact.context));
+      item.append(node('strong', fact.value), detail);
+      facts.append(item);
+    }
+    slide.append(facts);
+  }
+  const foot = node('div', null, 'who-exec-foot');
+  foot.append(node('span', 'Each submission and each regulatory objective counts once.' + (bySite && groups.some(g => shortLabel(g) === 'SCR' && g.label.toLowerCase() === fullSCR) ? '  SCR = Scarborough.' : '')));
+  if (highlights.length) foot.append(node('span', 'Highlights for ' + yearLabel(years[1])));
+  slide.append(foot);
+  root.append(slide);
+}
+
 /** All record values are written as text. The host owns persisted state and external actions. */
 function render(root, rows, options = {}) {
   const doc = root.ownerDocument;
@@ -714,6 +922,14 @@ function render(root, rows, options = {}) {
 
   const appliedStates = STATE_FIELDS.filter(([role]) => isMapped(role) && stateFilters[role] != null && stateFilters[role] !== '*')
     .map(([role, label]) => `${label}: ${list(stateFilters[role]).map(value => value || NOT_RECORDED).join(', ') || 'None'}`);
+  if (state.capture) {
+    renderExecutive(root, result, { node, button, choose, yearLabel, basisSuffix, width,
+      height: options.height || root.clientHeight || 720, filtered: appliedStates, notices, heading, scopeLabel });
+    root.scrollTop = 0;
+    if (focused === 'capture') captureButton.focus({ preventScroll: true });
+    return result;
+  }
+
   if (appliedStates.length) {
     const summary = node('p', `Current-state filters · ${appliedStates.join(' · ')}`, 'who-applied-states');
     summary.setAttribute('data-testid', 'applied-state-filters'); root.append(summary);
@@ -742,9 +958,8 @@ function render(root, rows, options = {}) {
     item.setAttribute('aria-pressed', String(state.groupBy === key)); groupButtons.append(item);
   }
   const chartControls = node('div', null, 'who-chart-controls');
-  chartControls.append(state.capture ? node('span', state.groupBy === 'site' ? 'By site' : 'By commercial region', 'who-chart-grouping-label') : groupButtons);
-  if (state.capture) chartControls.append(node('span', `Date basis: ${dateBasisLabel}`, 'who-basis-label'));
-  else {
+  chartControls.append(groupButtons);
+  {
     const basis = makeSelect(chartControls, 'Date basis', 'date-basis', dateBasis, Object.entries(UI_DATE_BASES).map(([key, label]) => ({ key, label })), value => filterChange({ dateBasis: value }), { all: false });
     basis.title = 'Count each submission or RO once in the year of its selected date. LBE means latest best estimate.';
   }
@@ -808,21 +1023,11 @@ function render(root, rows, options = {}) {
   scope.append(node('span', `Approvals: ${result.approvalBasisLabel || 'distinct ROs with actual approval dates'}.`));
   scope.append(node('span', `As of ${result.asOfLabel} · ${result.referenceSource || 'Reference date; not a source refresh timestamp'}.`));
   footer.append(scope);
-  const checks = focusKey(button(`Data checks · ${number(result.issues?.length)}`, () => change({ ...(state.capture ? { capture: false } : {}), detail: { type: 'issues' }, detailSearch: '', checkSeverity: 'all', page: 0 }), 'who-checks'), 'checks');
+  const checks = focusKey(button(`Data checks · ${number(result.issues?.length)}`, () => change({ detail: { type: 'issues' }, detailSearch: '', checkSeverity: 'all', page: 0 }), 'who-checks'), 'checks');
   checks.title = 'Review all mapped dates and states. This is a count of checks, not distinct records or confirmed errors.';
   checks.setAttribute('data-testid', 'data-checks'); footer.append(checks); root.append(footer);
 
-  if (state.capture) {
-    const selections = [];
-    if (state.product !== '*') selections.push(`Product: ${state.product}`);
-    selections.push(`Commercial region: ${scopeLabel}`);
-    if (state.country != null && state.country !== '*') selections.push(`Country: ${state.country || NOT_RECORDED}`);
-    if (state.submissionType !== '*') selections.push(`Type: ${state.submissionType}`);
-    if (state.sites !== '*') selections.push(`Selected sites: ${list(state.sites).map(site => site || 'Unassigned site').join(', ') || 'None'}`);
-    if (selections.length) root.append(node('p', selections.join(' · '), 'who-capture-filters'));
-  }
-
-  if (state.detail && !state.capture) {
+  if (state.detail) {
     const detail = state.detail;
     const isIssues = detail.type === 'issues';
     const panel = node('section', null, 'who-details'); panel.setAttribute('data-testid', 'details');
@@ -995,7 +1200,7 @@ function render(root, rows, options = {}) {
   }
 
   root.scrollTop = rootScroll;
-  if (state.detail && !state.capture && previousDetail !== detailSignature) {
+  if (state.detail && previousDetail !== detailSignature) {
     const details = root.querySelector('.who-details');
     const bounds = root.getBoundingClientRect();
     const target = details?.getBoundingClientRect();
@@ -1101,6 +1306,11 @@ function draw() {
 }
 document.getElementById('three').onclick = () => {rows=sample(); state=defaultState(new Date(DEMO_NOW)); draw();};
 document.getElementById('six').onclick = () => {rows=sixSiteSample(); state=defaultState(new Date(DEMO_NOW)); draw();};
+document.getElementById('executive').onclick = () => {
+  rows = sixSiteSample();
+  state = { ...defaultState(new Date(DEMO_NOW)), capture:true, theme:'light' };
+  root.style.maxWidth='1440px'; root.style.height='810px'; draw();
+};
 document.getElementById('wide').onclick = () => {root.style.maxWidth='1440px'; root.style.height='820px'; draw();};
 document.getElementById('small').onclick = () => {root.style.maxWidth='700px'; root.style.height='700px'; draw();};
 new ResizeObserver(draw).observe(root);
