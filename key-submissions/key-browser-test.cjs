@@ -43,22 +43,44 @@ async function runSuite(page,url,{packaged=false}={}){
  async function checkGrid(label){const layout=await root.evaluate(box=>{const r=box.querySelector('.keyView').getBoundingClientRect(),f=box.querySelector('footer').getBoundingClientRect();return {root:{x:r.x,y:r.y,right:r.right,bottom:r.bottom},footerTop:f.top,cards:[...box.querySelectorAll('.key-card')].map(n=>{const b=n.getBoundingClientRect();return {id:n.dataset.recordId,x:b.x,y:b.y,right:b.right,bottom:b.bottom,children:[...n.querySelectorAll('.product-cell,.record,.country,.milestone')].map(c=>{const z=c.getBoundingClientRect();return {class:c.className,x:z.x,y:z.y,right:z.right,bottom:z.bottom};}),font:parseFloat(getComputedStyle(n.querySelector('.record')).fontSize)};})};});for(const card of layout.cards){assert(card.x>=layout.root.x&&card.right<=layout.root.right+1,label+' card exceeds width '+card.id);assert(card.y>=layout.root.y&&card.bottom<=layout.footerTop+1,label+' card extends past page '+card.id);assert(card.font>=14,label+' preserves readable product size');for(const c of card.children){assert(c.x>=card.x-1&&c.right<=card.right+1&&c.y>=card.y-1&&c.bottom<=card.bottom+1,label+' content clipped in '+card.id+': '+JSON.stringify(c));}}for(let a=0;a<layout.cards.length;a++)for(let b=a+1;b<layout.cards.length;b++){const x=layout.cards[a],y=layout.cards[b];assert(x.right<=y.x+1||y.right<=x.x+1||x.bottom<=y.y+1||y.bottom<=x.y+1,label+' cards overlap '+x.id+'/'+y.id);}}
  const executive=root.locator('.keyView.is-executive'),panelRows=executive.locator('.exec-group'),tiles=executive.locator('button.exec-tile');
  const panelData=executiveFixtures(),showExecutive=root.getByTestId('executive-toggle');
- const tileIds=()=>tiles.evaluateAll(nodes=>nodes.map(el=>el.dataset.recordId).sort());
+ const tileIds=(scope=tiles)=>scope.evaluateAll(nodes=>nodes.flatMap(el=>JSON.parse(el.dataset.recordIds)).sort());
  const tile=id=>executive.locator('button.exec-tile[data-record-id="'+id+'"]');
+ const grouped=id=>executive.locator('button.exec-tile[data-record-ids*="'+id+'"]');
+ const picker=executive.locator('.exec-picker'),choices=picker.locator('button.exec-choice');
+ const highlight=executive.locator('.exec-highlight:visible');
  const sampleIds=Array.from({length:24},(_,i)=>'SUB-DEMO-'+String(i+1).padStart(3,'0'));
+ const repeated=[
+  {name:'Ireland',code:'IRL',ids:sampleIds.slice(0,2)},
+  {name:'Canada',code:'CAN',ids:sampleIds.slice(17,20)}
+ ];
  async function checkPanel(width,height,theme){
   const label=width+'×'+height+' '+theme;
   assert.equal(await executive.getAttribute('data-theme'),theme,label);
   assert.equal(await executive.getByTestId('exec-total').innerText(),'24',label+' distinct key submissions');
   assert.equal(await executive.getByTestId('exec-approved').innerText(),'13',label+' approved submissions');
   assert.equal(await executive.getByTestId('exec-planned').innerText(),'8',label+' 2027 targets');
-  assert.deepEqual(await tileIds(),sampleIds,label+' one tile per distinct submission, including repeated markets');
-  const groupSizes=await panelRows.evaluateAll(nodes=>nodes.map(n=>n.querySelectorAll('button.exec-tile').length).sort((a,b)=>b-a));
+  assert.equal(await executive.getByTestId('exec-dispatch').innerText(),'1',label+' next dispatch');
+  assert.equal(await executive.getByTestId('exec-submission').innerText(),'1',label+' next submission');
+  assert.deepEqual(await tileIds(),sampleIds,label+' each distinct submission included once, including repeated markets');
+  assert.equal(await tiles.count(),21,label+' combines the Ireland pair and Canada triple within their product groups');
+  const groupSizes=await panelRows.evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('button.exec-tile')].flatMap(b=>JSON.parse(b.dataset.recordIds)).length).sort((a,b)=>b-a));
   assert.deepEqual(groupSizes,[7,5,4,4,2,1,1],label+' seven product groups');
-  assert.equal(await tile('SUB-DEMO-001').innerText(),'IRL');
-  assert.equal(await tile('SUB-DEMO-002').innerText(),'IRL');
-  for(const [kind,count] of Object.entries({approved:13,plan:8,later:1,early:2,review:0})){
-   assert.equal(await executive.locator('button.exec-tile[data-kind="'+kind+'"]').count(),count,label+' '+kind);
+  for(const {name,code,ids} of repeated){
+   const button=grouped(ids[0]);
+   assert.deepEqual(await tileIds(button),ids,label+' groups matching '+name+' records only');
+   assert.equal(await button.getAttribute('data-record-id'),null,'Combined control must not select a single ID');
+   const caption=(await button.innerText()).replace(/\s/g,'');
+   assert.ok([name,code].some(place=>caption===place+'×'+ids.length),label+' grouped market label '+caption);
+   if(caption.startsWith(code))assert.ok((await button.getAttribute('title')||'').includes(name),label+' full market on hover');
+   if(name==='Canada')assert.equal(caption,'Canada×3',label+' full name fits on the short row');
+  }
+  for(const [kind,count] of Object.entries({approved:13,plan:8,later:1,review:0})){
+   assert.equal((await tileIds(executive.locator('button.exec-tile[data-kind="'+kind+'"]'))).length,count,label+' '+kind);
+  }
+  if(width===600){
+   assert.equal(await highlight.count(),1,label+' live highlight');
+   const headline=await highlight.innerText();
+   for(const pattern of [/Canada/i,/\b3\b/,/Q4/i])assert.match(headline,pattern,label+' Canada Q4 highlight');
   }
   const text=await executive.innerText();
   assert.match(text,/14\s*markets/i);
@@ -70,7 +92,8 @@ async function runSuite(page,url,{packaged=false}={}){
   assert.equal(await executive.locator('input,select,.record,.checks,.page-button').count(),0,label+' excludes operational controls');
   const overflow=await executive.evaluate(view=>{
    const frame=view.getBoundingClientRect();
-   return [view,...view.querySelectorAll('.exec-group,.exec-tile,.exec-facts')].filter(el=>{
+   return [view,...view.querySelectorAll('.exec-metrics,.exec-group,.exec-tile,.exec-facts,.exec-highlight')].filter(el=>{
+    if(getComputedStyle(el).display==='none')return false;
     const b=el.getBoundingClientRect();
     return b.width<=0||b.height<=0||b.left<frame.left-1||b.top<frame.top-1||b.right>frame.right+1||b.bottom>frame.bottom+1||
       el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1;
@@ -86,15 +109,28 @@ async function runSuite(page,url,{packaged=false}={}){
   if(width===600){
    await page.mouse.move(1100,900);
    await screenshot('executive-panel');
-   for(const id of ['SUB-DEMO-001','SUB-DEMO-002','SUB-DEMO-023']){
-    await tile(id).click();
+   for(const {ids} of repeated){
+    const button=grouped(ids[0]);
+    await button.click();
+    assert.equal(await picker.isVisible(),true,'Selecting a combined market opens the choices');
+    assert.deepEqual(await choices.evaluateAll(nodes=>nodes.map(n=>n.dataset.recordId).sort()),ids);
+    await page.keyboard.press('Escape');
+    assert.equal(await picker.isVisible(),false);
+    assert.equal(await button.evaluate(n=>n===document.activeElement),true,'Escape restores grouped focus from the choices');
+   }
+   for(const id of [...repeated.flatMap(r=>r.ids),'SUB-DEMO-023']){
+    const button=grouped(id);
+    await button.click();
+    if(id==='SUB-DEMO-023')assert.equal(await picker.isVisible(),false,'A single record opens directly');
+    else await picker.locator('button.exec-choice[data-record-id="'+id+'"]').click();
     const detail=await root.getByRole('dialog',{name:'Submission details'}).innerText();
     assert.ok(detail.includes(id),'Tile opens the correct submission');
     if(id==='SUB-DEMO-001')assert.match(detail,/Additional diagnostic assay/);
     if(id==='SUB-DEMO-023')assert.match(detail,/19 Apr 2028/);
     await page.keyboard.press('Escape');
     assert.equal(await root.getByRole('dialog').count(),0);
-    assert.equal(await tile(id).evaluate(n=>n===document.activeElement),true,'Escape restores tile focus');
+    assert.equal(await picker.isVisible(),false,'Details close directly to the panel');
+    assert.equal(await button.evaluate(n=>n===document.activeElement),true,'Escape restores the originating single or grouped tile');
    }
   }
  }
@@ -120,6 +156,9 @@ async function runSuite(page,url,{packaged=false}={}){
  await root.getByRole('combobox',{name:'Country',exact:true}).selectOption('Ireland');
  await showExecutive.click();
  assert.deepEqual(await tileIds(),sampleIds.slice(0,2),'Two different IDs with matching market, product, site and date both remain visible');
+ assert.equal(await tiles.count(),1,'One combined market control');
+ assert.equal((await tiles.innerText()).replace(/\s/g,''),'Ireland×2','Show the full name when space permits');
+ assert.equal(await highlight.count(),0,'An approval-only selection has no planned market highlight');
  assert.equal(await executive.getByTestId('exec-total').innerText(),'2');
  assert.equal(await executive.getByTestId('exec-approved').innerText(),'2');
  await openExecutive([],{width:470,height:520});

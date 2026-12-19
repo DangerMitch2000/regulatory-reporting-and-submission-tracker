@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-(async()=>{const {collect,executiveSummary,selectPage,isKey,day,mapTable,referenceDay,describeNext,filterRows,summarizeRows,sortRows}=await import('./key-submissions.logic.js');const row=(id,x={})=>({SubID:id,KeySubmission:'Key Submission',BusinessUnit:'ID',LatestDispatch:'2026-03-01',...x});
+(async()=>{const {collect,executiveSummary,executiveMarkets,selectPage,isKey,day,mapTable,referenceDay,describeNext,filterRows,summarizeRows,sortRows}=await import('./key-submissions.logic.js');const row=(id,x={})=>({SubID:id,KeySubmission:'Key Submission',BusinessUnit:'ID',LatestDispatch:'2026-03-01',...x});
 assert.equal(isKey('Non-Key Submission'),false);assert.equal(isKey(' key submission '),true);assert.equal(isKey(''),false);assert.ok(Number.isNaN(day('2026-02-30')));assert.equal(day('2026-03-01T23:00:00-05:00'),Date.UTC(2026,2,1));
 const data=[row('a',{Product:'One'}),row('a',{Product:'Two',Country:'France'}),row('b',{KeySubmission:'Non-Key Submission'}),row('c',{BusinessUnit:'CMI'}),row('d',{ActualDispatch:'2025-01-01'}),row('e',{LatestDispatch:null}),row('f',{ActualDispatch:'2026-04-01',LatestDispatch:'2027-01-01',ActualSubmission:'2026-05-01',LatestApproval:'2026-07-01'}),row('g',{LatestDispatch:'bad',OriginalDispatch:'2026-01-01'}),row('h',{ActualDispatch:'2026-03-01',ActualApproval:'2026-08-01'}),row('i',{BusinessUnit:' id ',KeySubmission:'KEY SUBMISSION'}),row('',{})];let result=collect(data);assert.equal(result.records.length,4);assert.equal(result.records.find(r=>r.id==='a').products.length,2);assert.deepEqual(result.undated,['e']);assert.deepEqual(result.outside,['d']);assert.equal(result.excluded[0].id,'g');assert.equal(result.records.find(r=>r.id==='f').next,'Approval');assert.equal(result.records.find(r=>r.id==='h').next,'Approved');assert.equal(result.unidentified,1);
 const conflicting=collect([row('c'),row('c',{LatestDispatch:'2026-04-01'})]);assert.equal(conflicting.records.length,0);assert.equal(conflicting.excluded.length,1);
@@ -123,4 +123,53 @@ assert.deepEqual(executiveSummary(collect([...portfolio].reverse()).records),sta
 assert.equal(executiveSummary(selectPage(checks,{attention:'approved',size:1}).matches).total,3);
 assert.deepEqual(executiveSummary([]),{total:0,marketCount:0,groups:[],approved:0,planned:0,later:0,early:0,review:0,quarters:[0,0,0,0]});
 assert.equal(executiveSummary(result.records).total,10000);
-console.log('PASS: executive summaries, fixed 2026, ID-only, exact key flag, no Non-Key false positives, date priority/conflicts, multiple memberships, 30,000 rows, yesterday reference, truthful milestone summaries, filter/sort/paging, canonical membership preservation and search.');})().catch(e=>{console.error(e);process.exit(1)});
+const byMarket=rows=>executiveMarkets(executiveSummary(collect(rows).records));
+const grouped=executiveMarkets(stats);
+assert.equal(grouped.highlight,null);
+assert.deepEqual(grouped.groups.map(g=>g.label),stats.groups.map(g=>g.label));
+const canadian=grouped.groups.find(g=>g.label==='Clearview PBP2a').markets;
+assert.equal(canadian.length,1);
+assert.deepEqual(canadian[0],{label:'Canada',code:'CAN',kind:'approved',stage:'Approved',year:2026,tiles:[tile('01'),tile('02')]});
+assert.deepEqual(executiveMarkets(executiveSummary([])),{groups:[],highlight:null});
+const fourth=(id,country,product='Example test')=>ready(id,country,product,'2027-10-19');
+const canada=[fourth('a','CAN','Determine A'),fourth('a','Canada','Determine A'),fourth('b','CA','Detrmine B'),fourth('c','Canada','DETRMINE C')];
+const canadaView=byMarket(canada);
+assert.deepEqual(canadaView.highlight,{market:'Canada',quarter:4,count:3,total:3});
+assert.deepEqual(canadaView.groups.map(g=>g.label),['Determine']);
+const canadaChips=canadaView.groups[0].markets;
+assert.equal(canadaChips.length,1);
+assert.equal(canadaChips[0].tiles.length,3);
+assert.deepEqual(canadaChips[0].tiles[1].record.products,['Detrmine B']);
+const mexico=[fourth('a','MX'),fourth('b','Mexico'),fourth('c','MEX','Another product')];
+assert.deepEqual(byMarket(mexico).highlight,{market:'Mexico',quarter:4,count:3,total:3});
+assert.equal(byMarket(mexico).groups.length,2);
+assert.equal(byMarket([fourth('a','MX'),fourth('a','Mexico')]).highlight,null);
+const mixed=[...mexico.slice(0,2),fourth('c','Mexico'),fourth('c','IE')];
+assert.deepEqual(byMarket(mixed).highlight,{market:'Mexico',quarter:4,count:2,total:3});
+assert.equal(byMarket([...mixed,fourth('d','')]).highlight,null);
+assert.equal(byMarket([...mixed,fourth('d','WHO')]).highlight,null);
+const ambiguous=['EU','European Union','WHO','WHO (Multi-country)','','','Unmapped','Unmapped'].map((country,i)=>fourth('t'+i,country));
+ambiguous.push(fourth('p','IE'),fourth('p','France'),fourth('q','Ireland'),fourth('q','FR'));
+const unclear=byMarket(ambiguous);
+assert.equal(unclear.groups[0].markets.length,10);
+assert.ok(unclear.groups[0].markets.every(m=>m.tiles.length===1));
+assert.equal(unclear.groups[0].markets.filter(m=>m.code==='?').length,2);
+assert.equal(unclear.highlight,null);
+const stages=byMarket([
+ ready('a','CN','Panel','2027-03-01'),ready('b','China','Panel','2027-09-10'),
+ ready('c','CHN','Panel','2028-05-04'),ready('d','China','Panel','2029-03-11'),
+ ready('e','CN','Panel',null,{ActualApproval:'2027-01-03'}),
+ row('f',{Product:'Panel',Country:'CHN'}),
+ row('g',{Product:'Panel',Country:'China',ActualDispatch:'2026-03-01',LatestSubmission:'2026-04-23'}),
+ ready('h','China','Panel',null),ready('i','China','Panel',null,{ActualApproval:'Invalid'})
+]);
+assert.equal(stages.groups[0].markets.length,8);
+assert.ok(stages.groups[0].markets.every(m=>m.label==='China'));
+assert.equal(stages.groups[0].markets.filter(m=>m.kind==='early').length,2);
+assert.equal(stages.groups[0].markets.find(m=>m.kind==='plan').tiles.length,2);
+assert.equal(stages.highlight,null);
+const first=[ready('i','France','Item','2027-01-01'),ready('j','France','Item','2027-03-31')];
+assert.deepEqual(byMarket([...mexico,...first]).highlight,{market:'Mexico',quarter:4,count:3,total:3});
+assert.deepEqual(byMarket([...mixed,...first]).highlight,{market:'France',quarter:1,count:2,total:2});
+assert.deepEqual(byMarket([...mexico.slice(0,2),...first]).highlight,{market:'France',quarter:1,count:2,total:2});
+console.log('PASS: executive market groups and quarterly highlights, executive summaries, fixed 2026, ID-only, exact key flag, no Non-Key false positives, date priority/conflicts, multiple memberships, 30,000 rows, yesterday reference, truthful milestone summaries, filter/sort/paging, canonical membership preservation and search.');})().catch(e=>{console.error(e);process.exit(1)});

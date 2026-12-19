@@ -1,4 +1,4 @@
-import {collect,executiveSummary,siteCode,selectPage,dateRoles,dispatchOptions,referenceDay,describeNext,stageOptions,attentionOptions,sortOptions} from './key-submissions.logic.js';
+import {collect,executiveSummary,executiveMarkets,siteCode,selectPage,dateRoles,dispatchOptions,referenceDay,describeNext,stageOptions,attentionOptions,sortOptions} from './key-submissions.logic.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const fmt=n=>!Number.isFinite(n)?'Not provided':new Date(n).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
 const joined=a=>a?.length?a.join('; '):'Not provided';
@@ -18,6 +18,70 @@ function milestoneCell(record,stage){
  else {const fallback=stage==='Dispatch'&&!planDate?.issue&&!Number.isFinite(planDate?.value)?record.dates.OriginalDispatch:planDate;cell.append(el('span',fallback===record.dates.OriginalDispatch?'Original plan':'Latest plan','history-label'),el('strong',fallback?.issue?'Check dates':fmt(fallback?.value)));}
  cell.title=stage+': '+['Original','Latest','Actual'].filter(prefix=>record.dates[prefix+stage]).map(prefix=>prefix+' '+dateText(record,prefix+stage)).join(' · ');return cell;
 }
+function openMarket(root,trigger,group,market,onChange){
+ const picker=el('section',undefined,'detailPanel exec-picker');
+ picker.setAttribute('role','dialog');
+ picker.setAttribute('aria-modal','true');
+ picker.setAttribute('aria-label',market.label+' submissions');
+ const dismiss=()=>{picker.remove();trigger.focus({preventScroll:true});};
+ const head=el('div',undefined,'detail-head');
+ const close=action('Close',dismiss,'close','close-markets');
+ head.append(el('h2',group+' · '+market.label),close);picker.append(head);
+ for(const {record} of market.tiles){
+  const button=action('',()=>onChange({selected:record.id}),'exec-choice');
+  button.dataset.recordId=record.id;
+  const caption=el('span',undefined,'exec-choice-head');
+  caption.append(el('strong',record.id),el('span',record.next+' · '+fmt(record.target)));
+  button.append(caption,el('span',joined(record.products)));
+  picker.append(button);
+ }
+ picker.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss();}
+  if(e.key==='Tab'){
+   const last=picker.lastChild;
+   if(e.shiftKey&&document.activeElement===close){e.preventDefault();last.focus();}
+   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();close.focus();}
+  }
+ };
+ root.append(picker);close.focus({preventScroll:true});
+}
+
+function fitMarkets(grid,highlight){
+ // Start with full names. Tighten only if needed, then shorten the longest rows.
+ const rows=Array.from(grid.children);
+ const overflowing=()=>grid.scrollHeight>grid.clientHeight+1;
+ const buttons=Array.from(grid.querySelectorAll('.exec-tile'));
+ const shorten=button=>{
+  if(button.dataset.shortName)button.firstChild.textContent=button.dataset.shortName;
+ };
+ for(const button of buttons.filter(b=>b.scrollWidth>b.clientWidth+1))shorten(button);
+ if(overflowing())grid.classList.add('exec-dense');
+ if(overflowing()){
+  const wrapped=rows.filter(row=>row.querySelector('.exec-strip').offsetHeight>row.querySelector('.exec-tile').offsetHeight+2);
+  for(const row of wrapped){
+   for(const button of row.querySelectorAll('button'))shorten(button);
+   if(wrapped.length<=12&&!overflowing())break;
+  }
+ }
+ if(!highlight||rows.length<2||overflowing())return;
+ // Reserve only genuinely clear space beside the bottom two product rows.
+ const box=grid.getBoundingClientRect();
+ const tail=rows.slice(-2);
+ const left=Math.max(...tail.flatMap(row=>Array.from(row.querySelectorAll('button'),b=>b.getBoundingClientRect().right)));
+ const width=Math.min(box.width*.445,box.right-left-box.width*.025);
+ if(width<box.width*.34)return;
+ const space=box.bottom-tail[0].getBoundingClientRect().top;
+ const {market,quarter,count,total}=highlight;
+ const card=el('aside',undefined,'exec-highlight');
+ card.style.width=Math.floor(width)+'px';
+ card.style.height=Math.floor(space-4)+'px';
+ const label=el('strong',market);
+ const text=count===total?'All '+total:count+' of '+total;
+ card.append(label,el('span',text+' Q'+quarter+' 2027 targets'));
+ grid.append(card);
+ if(card.scrollWidth>card.clientWidth+1||card.scrollHeight>card.clientHeight+1)card.remove();
+}
+
 function executivePanel(root,title,scope,records,onChange){
  const stats=executiveSummary(records);
  const total=el('strong',stats.total.toLocaleString('en-US'));
@@ -51,33 +115,39 @@ function executivePanel(root,title,scope,records,onChange){
   metrics.append(part);
  }
  metric('approved',stats.approved,'approved','Approved',yearLabel('approved',''),'submissions with a recorded approval');
- metric('plan',stats.planned,'planned','Planned','2027','submissions with an approval target in 2027');
- if(stats.later)metric('later',stats.later,'other-planned','Planned',yearLabel('later','other years'),'submissions with an approval target outside 2027');
- if(stats.early){
-  const pending=tiles.filter(t=>t.record.next==='Dispatch').length;
-  metric('early',stats.early,'early',pending?'Dispatch'+(pending<stats.early?' /':''):'Submission',pending&&pending<stats.early?'submission':'',pending+' awaiting dispatch and '+(stats.early-pending)+' awaiting submission');
- }
+ const target=n=>n===1?'target':'targets';
+ metric('plan',stats.planned,'planned','2027 approval',target(stats.planned),'submissions with an approval target in 2027');
+ if(stats.later)metric('later',stats.later,'other-planned',yearLabel('later','Other')+' approval',target(stats.later),'submissions with an approval target outside 2027');
+ const pending=tiles.filter(t=>t.record.next==='Dispatch').length;
+ if(pending)metric('dispatch',pending,'dispatch','Awaiting','dispatch','awaiting dispatch');
+ if(stats.early-pending)metric('submission',stats.early-pending,'submission','Awaiting','submission','awaiting submission');
  if(stats.review)metric('review',stats.review,'review','Check','dates','submissions needing date review');
- if(metrics.children.length>=5)metrics.classList.add('exec-five');
+ if(metrics.children.length>=6)metrics.classList.add('exec-six');
  root.append(metrics);
 
+ const {groups,highlight}=executiveMarkets(stats);
  const grid=el('div',undefined,'exec-rows');
  grid.setAttribute('role','list');
- grid.setAttribute('aria-label','One market tile per key submission, grouped by product');
- const lineCount=stats.groups.reduce((n,g)=>n+Math.ceil(g.tiles.length/7),0);
- if(lineCount>8)grid.classList.add('exec-dense');
- for(const {label,tiles:items} of stats.groups){
+ grid.setAttribute('aria-label','Submissions by lead product and market. Numbers show grouped submissions.');
+ for(const {label,markets} of groups){
   const group=el('div',undefined,'exec-group');
   group.setAttribute('role','listitem');
-  const name=el('h2',label,'exec-label');name.title=label+' · '+items.length;
+  const name=el('h2',label,'exec-label');name.title=label+' · '+markets.reduce((n,m)=>n+m.tiles.length,0);
   const strip=el('div',undefined,'exec-strip');
-  for(const {record,code,kind} of items){
-   const tile=action(code,()=>onChange({selected:record.id}),'exec-tile exec-'+kind,'exec-record-'+record.id);
-   tile.dataset.recordId=record.id;tile.dataset.kind=kind;
-   const milestone=kind==='review'?'Check dates':record.next==='Approved'?'Approved':record.next+' target';
-   const details=[record.id,joined(record.products),joined(record.countries),milestone+(kind==='review'?'':' · '+fmt(record.target))];
+  for(const market of markets){
+   const {code,kind,stage,tiles:items}=market;
+   const ids=items.map(t=>t.record.id),multiple=ids.length>1;
+   const fullName=code.length===3&&code!=='WHO'&&!code.startsWith('+')?market.label:code;
+   const style=kind==='early'?stage.toLowerCase():kind;
+   const tile=action('',()=>multiple?openMarket(root,tile,label,market,onChange):onChange({selected:ids[0]}),'exec-tile exec-'+style,'exec-record-'+ids[0]);
+   tile.append(el('span',fullName));
+   if(multiple)tile.append(el('strong','×'+ids.length));
+   else tile.dataset.recordId=ids[0];
+   tile.dataset.recordIds=JSON.stringify(ids);tile.dataset.kind=kind;tile.dataset.shortName=code;
+   const milestone=kind==='review'?'Check dates':stage==='Approved'?'Approved':stage+' target';
+   const details=items.map(({record})=>[record.id,joined(record.products),joined(record.countries),milestone+(kind==='review'?'':' · '+fmt(record.target))].join(' · '));
    tile.title=details.join('\n');
-   tile.setAttribute('aria-label',details.join(' · '));
+   tile.setAttribute('aria-label',multiple?label+' · '+market.label+' · '+ids.length+' submissions · '+milestone:details[0]);
    strip.append(tile);
   }
   group.append(name,strip);
@@ -92,6 +162,7 @@ function executivePanel(root,title,scope,records,onChange){
   stat.append(el('span','Q'+(i+1)),el('b',String(value)));facts.append(stat);
  });
  root.append(facts);
+ fitMarkets(grid,highlight);
 }
 
 function showDetails(root,view,state,onChange){

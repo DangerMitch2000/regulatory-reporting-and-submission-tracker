@@ -1,30 +1,34 @@
-# Key Submissions 1.4.0
+# Key Submissions 1.5.0
 
-**Executive** shows one market tile per distinct key submission, grouped by the lead product. Select any tile to see the submission ID, full product list, country, site, dates, state and linked regulatory objectives. Repeat market codes can represent different submission IDs.
+**Executive** groups key submissions by lead product and market. A label such as **Canada ×3** represents three distinct submissions. Select it to choose a record, then open its dates, country, site, full products and linked regulatory objectives. A single submission opens directly.
 
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.4.0/key-submissions-2026-1.4.0.0.pbiviz) · [Fictional demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/key-preview.html) · [Sample panel with fictional data](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.4.0/key-executive-panel.png)
+[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.5.0/key-submissions-2026-1.5.0.0.pbiviz) · [Fictional demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/key-preview.html) · [Sample panel with fictional data](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.5.0/key-executive-panel.png)
 
 ## Right-hand slide panel
 
-- Start with a **600 × 660 pixel** visual. Move the pointer off the title before capture. The 24-submission, seven-group example was also tested at 470 × 520 and 720 × 780 in both themes. Larger portfolios can scroll inside the panel. Wallace Sans Light and Wallace Sans use Segoe UI or Arial as fallbacks.
-- Hover over the heading or press Tab for **Cards** and **Explore**. Both views offer an **Executive** button to return. Escape closes a submission and restores the selected tile.
+- Start with a **600 × 660 pixel** visual. Move the pointer off the title before capture. The 24-submission, seven-group example was also tested at 470 × 520 and 720 × 780 in both themes. Wallace Sans Light and Wallace Sans use Segoe UI or Arial as fallbacks.
+- Hover over the heading or press Tab for **Cards** and **Explore**. Both views offer an **Executive** button to return. Escape closes a record or market selection and restores focus to its label.
+- Full names have priority. Crowded rows can switch to three-letter codes and larger portfolios can scroll. Hover over a label to see source names or select it for details.
 - The existing **ID / 2026** selection still determines which submissions qualify. Approval milestones can fall in later years. Use **Reset view** in Explore to clear local filters. The headline, groups and quarter counts follow the same selected submission IDs, including any attention filter. Power BI report filters still apply.
 
-## Reading the tiles
+## Reading the summary
 
 | Colour | What counts |
 | --- | --- |
 | Teal | A submission with a recorded approval and no conflicting actual dates. A year is shown when all those approvals share one year. |
 | Blue | Approval is the next milestone and the latest target falls in 2027. The bottom strip counts these targets by calendar quarter. |
-| Violet | Approval is next and the target falls outside 2027. The actual target year appears when these records share one year. |
-| Gold | Dispatch or submission is the next milestone. |
+| Violet | Approval is next and the target falls outside 2027. The target year appears when these records share one year. |
+| Bronze | Dispatch is the next milestone. |
+| Gold | Submission is the next milestone. |
 | Slate | A date conflict needs review or a pending approval lacks a usable target. |
 
-These figures count submissions. Distinct regulatory objective approvals are a separate measure. Only actual approval dates establish recorded approvals. In particular a 2027 target does not establish a 2027 approval.
+These figures count submissions. Distinct regulatory objective approvals are a separate measure. Only actual approval dates establish recorded approvals.
 
-**Products.** Each tile uses the first nonblank product in the sorted list, as in Cards. Recognisable lead names are shortened for group labels. Grouping by lead name is a display convention rather than a formal product-family mapping. All associated products remain in Details.
+**Quarterly highlight.** When space permits, the panel highlights a market with at least two submissions and at least two-thirds of all approval targets in a 2027 quarter. The largest share wins, then the greater number of submissions and then the earlier quarter. Unknown and multiple markets stay in the denominator. The highlight disappears if no market qualifies or the available space would obscure records.
 
-**Markets.** National markets are counted once across the filtered records using the offline country code list. EU and WHO group tiles stay outside that market count. A tile marked +N has multiple associated markets, a dash indicates no recorded market and a question mark indicates an unrecognised label. Open the tile for the source names. Multiple associations never split one submission into several tiles.
+**Products.** Each submission uses the first nonblank product in the sorted list, as in Cards. Recognisable lead names are shortened for group labels. The spelling variant “Detrmine” displays as “Determine” in this summary. The underlying data remains unchanged. This display convention uses product names rather than a formal product-family mapping.
+
+**Markets.** National markets are counted once across the filtered records using the offline country code list. The visual combines distinct submissions only for the same lead product group, recognised national market, milestone, status category and known milestone year. EU and WHO group labels stay separate and outside the market count. A label marked +N has multiple associated markets, a dash indicates no recorded market and a question mark indicates an unrecognised label. Multiple associations never split one submission into several records.
 
 ## Cards and Explore
 
@@ -46,7 +50,7 @@ The reference is **yesterday in the viewer's local calendar**, not a source refr
 
 ## Import and field mappings
 
-Import **key-submissions-2026-1.4.0.0.pbiviz** through **Visualizations → Import a visual from a file**, replacing the existing Key Submissions visual. Its identity and all 16 field roles are retained; no new mapping is required.
+Import **key-submissions-2026-1.5.0.0.pbiviz** through **Visualizations → Import a visual from a file**, replacing the existing Key Submissions visual. Its identity and all 16 field roles are retained; no new mapping is required.
 
 | Field | Source |
 | --- | --- |

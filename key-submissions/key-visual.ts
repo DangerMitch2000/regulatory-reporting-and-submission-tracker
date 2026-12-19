@@ -52,6 +52,10 @@ export class Visual implements powerbi.extensibility.visual.IVisual {
     if (previousSelected) {
       target = Array.from(this.root.querySelectorAll<HTMLElement>('button[data-record-id]'))
         .find(node => node.getAttribute('data-record-id') === previousSelected);
+      if (!target && tiles) {
+        target = Array.from(tiles.querySelectorAll<HTMLElement>('button[data-record-ids]'))
+          .find(node => JSON.parse(node.dataset.recordIds || '[]').includes(previousSelected));
+      }
     } else if (focusKey || ariaLabel) {
       target = Array.from(this.root.querySelectorAll<HTMLElement>('button,input,select,summary'))
         .find(node => focusKey ? node.getAttribute('data-focus-key') === focusKey : node.getAttribute('aria-label') === ariaLabel);

@@ -379,7 +379,7 @@ function tileMarket(record,markets){
 function executiveProduct(record){
  const product=clean(record.products[0]).replace(/\s+/g,' ');
  if(!product)return 'Product not recorded';
- if(/^Determine\b/i.test(product))return 'Determine';
+ if(/^(?:Determine|Detrmine)\b/i.test(product))return 'Determine';
  if(/^Clearview\s+PBP2a\b/i.test(product))return 'Clearview PBP2a';
  if(/^Bioline\b/i.test(product))return 'Bioline';
  if(/^CheckNOW\b/i.test(product))return 'CheckNOW';
@@ -419,4 +419,49 @@ export function executiveSummary(records){
    (a.record.target??Infinity)-(b.record.target??Infinity)||a.record.id.localeCompare(b.record.id,'en'));
  }
  return result;
+}
+
+// Keep the source market spelling in the underlying records. The shorter
+// country names here are aliases in the same offline market catalogue.
+const marketLabels=new Map(marketNames.map(([code,,name])=>[code,name]));
+marketLabels.set('CHN','China');
+marketLabels.set('USA','United States');
+
+export function executiveMarkets(stats){
+ const groups=[],seen=new Set(),counts=stats.quarters.map(()=>new Map());
+ for(const group of stats.groups){
+  const markets=[],clusters=new Map();
+  for(const tile of group.tiles){
+   const {record,code,kind,year,quarter}=tile;
+   if(seen.has(record.id))continue;
+   seen.add(record.id);
+   const stage=record.next,national=marketLabels.has(code);
+   const label=national?marketLabels.get(code):tile.market;
+   // Unknown years, group geographies and unresolved countries stay singular.
+   const key=national&&year!==null?[code,kind,stage,year].join('|'):null;
+   let market=key&&clusters.get(key);
+   if(!market){
+    market={label,code,kind,stage,year,tiles:[]};
+    markets.push(market);
+    if(key)clusters.set(key,market);
+   }
+   market.tiles.push(tile);
+   if(national&&kind==='plan'&&stage==='Approval'&&year===2027){
+    const bucket=counts[quarter-1];
+    bucket.set(label,(bucket.get(label)||0)+1);
+   }
+  }
+  if(markets.length)groups.push({label:group.label,markets});
+ }
+ // Use the entire quarter, including unknown and multi-country assignments.
+ // Rank by share, then count, then the earliest quarter.
+ const candidates=[];
+ counts.forEach((bucket,index)=>{
+  const total=stats.quarters[index];
+  for(const [market,count] of bucket){
+   if(count>=2&&count<=total&&3*count>=2*total)candidates.push({market,quarter:index+1,count,total});
+  }
+ });
+ candidates.sort((a,b)=>b.count*a.total-a.count*b.total||b.count-a.count||a.quarter-b.quarter||a.market.localeCompare(b.market,'en'));
+ return {groups,highlight:candidates[0]||null};
 }
