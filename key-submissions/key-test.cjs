@@ -78,17 +78,49 @@ assert.equal(matchedMembership.length,1,'Local facets select whole submissions u
 assert.equal(matchedMembership[0],joinedMembership[0]);assert.deepEqual(matchedMembership[0].countries,['France','Germany']);
 
 result=collect(Array.from({length:30000},(_,i)=>row('K'+String(Math.floor(i/3)).padStart(5,'0'))));assert.equal(result.records.length,10000);assert.equal(selectPage(result.records).rows.length,10);assert.equal(selectPage(result.records,{page:1}).rows[0].id,'K00010');assert.equal(selectPage(result.records,{query:'K00010',page:99}).page,0);assert.equal(selectPage(result.records,{query:'absent'}).rows.length,0);assert.equal(selectPage(result.records.slice(0,3)).rows.length,3);
-const checks=collect([
- row('01',{Site:'scr',ActualApproval:'2026-03-05'}),
- row('01',{Site:'Abbott Diagnostics Scarborough, Inc.',ActualApproval:'2026-03-05',Product:'Duplicate join'}),
- row('02',{Site:'ADK',ActualApproval:'2027-03-07'}),
- row('02',{Site:'ABO',ActualApproval:'2027-03-07'}),
- row('03',{Site:'',ActualDispatch:'2026-04-04',ActualSubmission:'2026-05-04'}),
- row('04',{Site:'Other',ActualApproval:'2026-12-32'}),
- row('05',{Site:'  adk  ',ActualApproval:'2026-06-05'}),
- row('05',{Site:'  adk  ',ActualApproval:'2026-06-08'})
-]).records;
-assert.deepEqual(executiveSummary(checks),{total:5,approved:2,awaiting:1,peak:1,peakMonths:['2026-03','2027-03'],sites:[{site:'ADK',total:1,approved:0},{site:'SCR',total:1,approved:1}]});
-assert.equal(executiveSummary(selectPage(checks,{attention:'approved',size:1}).matches).total,2);
-assert.deepEqual(executiveSummary([]),{total:0,approved:0,awaiting:0,peak:0,peakMonths:[],sites:[]});
+const ready=(id,country,product,date,extra={})=>row(id,{
+ Country:country,Product:product,ActualDispatch:'2026-03-01',ActualSubmission:'2026-05-01',LatestApproval:date,...extra
+});
+// Synthetic aliases and quarter boundaries only.
+const portfolio=[
+ ready('01','Canada','Clearview PBP2a kit','2026-08-03',{ActualApproval:'2026-05-09'}),
+ ready('01','CA','Clearview PBP2a kit','2026-08-03',{ActualApproval:'2026-05-09',Site:'Another join'}),
+ ready('02','CAN','Clearview PBP2a other kit','2026-08-03',{ActualApproval:'2026-05-09'}),
+ ready('03','Philippines (the)','Determine example','2027-03-31'),
+ ready('03','PH','Second product','2027-03-31'),
+ ready('04','Mexico','Example Rapid Test (ABON)','2027-04-01'),
+ ready('05','MEX','Example assay','2027-09-30'),
+ ready('06','Tanzania, the United Republic of','Example reader','2027-10-01'),
+ ready('07','Thailand','Example device','2028-01-15'),
+ ready('08','WHO (Multi-country)','Example buffer',null),
+ ready('09','European Union (EU - Multicountry)','Example reader','2027-05-12'),
+ ready('09','EU','Example reader','2027-05-13'),
+ row('10',{Product:'Device',Country:'Country X'}),
+ row('11',{Product:'Device',Country:'Mexico',ActualDispatch:'2026-03-01'}),
+ row('11',{Product:'Device',Country:'Thailand',ActualDispatch:'2026-03-01'}),
+ row('12',{Country:'',ActualApproval:'2027-02-01'}),
+ row('13',{Country:'Mexico',ActualApproval:'2026-06-05'}),
+ row('13',{Country:'Mexico',ActualApproval:'2026-06-08'})
+];
+const checks=collect(portfolio).records;
+const stats=executiveSummary(checks),tiles=stats.groups.flatMap(g=>g.tiles);
+assert.deepEqual([stats.total,stats.approved,stats.planned,stats.later,stats.early,stats.review,stats.marketCount],[13,3,4,1,2,3,5]);
+assert.deepEqual(stats.quarters,[1,1,1,1]);
+assert.equal(tiles.length,13);
+assert.equal(new Set(tiles.map(t=>t.record.id)).size,13);
+const tile=id=>tiles.find(t=>t.record.id===id);
+assert.equal(stats.groups.find(g=>g.label==='Clearview PBP2a').tiles.length,2);
+assert.ok(stats.groups.find(g=>g.label==='ABON rapid tests'));
+assert.equal(stats.groups.find(g=>g.label==='Determine').tiles[0].record.products.length,2);
+assert.deepEqual(['01','02','03','04','05','06','07','08','09','10','11','12'].map(id=>tile(id).code),['CAN','CAN','PHL','MEX','MEX','TZA','THA','WHO','EU','?','+2','—']);
+assert.equal(tile('07').year,2028);
+assert.equal(tile('12').kind,'approved');
+assert.equal(tile('11').market,'Mexico, Thailand');
+assert.equal(tile('09').kind,'review');
+assert.equal(tile('09').year,null);
+assert.equal(tile('13').kind,'review');
+assert.deepEqual(executiveSummary(collect([...portfolio].reverse()).records),stats);
+assert.equal(executiveSummary(selectPage(checks,{attention:'approved',size:1}).matches).total,3);
+assert.deepEqual(executiveSummary([]),{total:0,marketCount:0,groups:[],approved:0,planned:0,later:0,early:0,review:0,quarters:[0,0,0,0]});
+assert.equal(executiveSummary(result.records).total,10000);
 console.log('PASS: executive summaries, fixed 2026, ID-only, exact key flag, no Non-Key false positives, date priority/conflicts, multiple memberships, 30,000 rows, yesterday reference, truthful milestone summaries, filter/sort/paging, canonical membership preservation and search.');})().catch(e=>{console.error(e);process.exit(1)});

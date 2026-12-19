@@ -9,54 +9,55 @@
 .keyView.is-presentation{padding:12px;gap:8px}.keyView.is-presentation h1{font-size:25px;margin-bottom:4px}.keyView.is-presentation .scope,.keyView.is-presentation .reference{display:inline;margin:0;font-size:13px;line-height:1.35}.keyView.is-presentation .reference:before{content:' · '}.keyView.is-presentation .table-note{display:none}.keyView.is-presentation .summary-item{padding:7px 10px}.keyView .presentation-grid{display:grid;grid-auto-flow:column;gap:4px 10px;align-content:start;border:0;min-height:64px}.keyView .key-card{min-width:0;min-height:64px;border:1px solid var(--line);border-radius:5px;padding:5px 7px;display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:8px;align-items:center;background:var(--bg)}.keyView .key-card:nth-child(even){background:var(--panel)}.keyView .key-card.row-overdue{border-left:3px solid var(--red);padding-left:5px}.keyView .key-card.row-approved{border-left:3px solid var(--green);padding-left:5px}.keyView .key-card .product-cell,.keyView .key-card .milestone{min-width:0}.keyView .key-card .record{font-size:14px;line-height:1.2}.keyView .key-card .record-meta{display:none;margin-top:3px;font-size:13px;line-height:1.15}.keyView .roomy-cards .key-card .record-meta{display:flex}.keyView .key-card .country{display:flex;align-items:center;gap:5px;min-width:0;margin-top:3px;font-size:13px;line-height:1.2}.keyView .key-card .country-value{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;line-height:1.2;min-width:0}.keyView .key-card .site-value{font-size:13px;line-height:1.2;margin:0;max-width:46%;flex:none;white-space:nowrap}.keyView .key-card .site-badge{background:var(--blue-soft);color:var(--blue);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-weight:600;min-width:28px;}.keyView .key-card .milestone{border-left:1px solid var(--line);padding-left:8px}.keyView .key-card .next-label{font-size:13px;line-height:1.2;margin:0 0 2px}.keyView .key-card .next-date{font-size:14px;line-height:1.2;white-space:nowrap}.keyView .key-card .due-label{font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.keyView .presentation-grid .empty{grid-column:1/-1}
 @container(max-width:700px){.keyView.is-presentation .summary-item{padding:7px 8px}.keyView.is-presentation h1{font-size:23px}.keyView .key-card{grid-template-columns:minmax(0,1fr) 112px;gap:6px}.keyView .key-card .milestone{padding-left:6px}}
 
-/* Executive layout for the right half of a widescreen slide. */
+/* One country tile per submission. Designed for a 10:11 slide inset. */
 .keyView .key-modes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;max-width:48%}
 .keyView.is-executive{
- --ink:#0c3050;--sea:#008570;--steel:#88a7c7;--frost:#ebf6f5;--note:#3f607d;--rule:#c1d1de;
- padding:1.04em 1.18em;gap:.66em;font-size:var(--exec-unit);line-height:1.14;
- color:var(--ink);font-variant-numeric:tabular-nums
+ --ink:#0c3050;--note:#42617d;--rule:#d6e2eb;--frost:#eaf5f5;
+ --sea:#007e6b;--target:#245f9f;--other:#65539a;--tile-text:white;--checks:#506679;--early:#8f5c00;
+ padding:.99em 1.14em;gap:0;font-size:var(--exec-unit);line-height:1.17;color:var(--ink);font-variant-numeric:tabular-nums
 }
-.keyView.is-executive[data-theme=dark]{--ink:#f2f7fc;--sea:#63e1c4;--steel:#5a85af;--frost:#193b43;--note:#c1d6e8;--rule:#38516a}
-.keyView.is-executive header{position:relative;padding-bottom:.6em;border-bottom:1px solid var(--rule)}
-.keyView.is-executive .identity{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:.5em;justify-content:space-between}
-.keyView.is-executive h1{font-size:1.84em;font-weight:400;margin:0}
-.keyView.is-executive .scope{font-size:1.13em;font-weight:600;color:var(--note);white-space:nowrap}
+.keyView.is-executive[data-theme=dark]{
+ --ink:#f2f7fc;--note:#c1d6e8;--rule:#38516a;--frost:#193b43;
+ --sea:#63e1c4;--target:#96caff;--other:#c5b2ff;--tile-text:#0c243b;--checks:#bed0e0;--early:#f1ce7e
+}
+.keyView.is-executive header{position:relative;padding-bottom:.75em}
+.keyView.is-executive .identity{display:flex;align-items:center;flex-wrap:wrap;column-gap:.45em;justify-content:space-between}
+.keyView.is-executive h1{font-size:1.71em;font-weight:400;margin:0;letter-spacing:-.03em}
+.keyView.is-executive h1 strong{font-family:'Wallace Sans','Segoe UI',Arial,sans-serif;font-size:1.12em;font-weight:650}
+.keyView.is-executive .scope{font-size:1.11em;color:var(--note);white-space:nowrap;line-height:1.15}
 .keyView.is-executive .key-modes{position:absolute;top:0;right:0;opacity:0;background:var(--bg);padding-left:6px;max-width:100%}
 .keyView.is-executive header:hover .key-modes,.keyView.is-executive .key-modes:focus-within{opacity:1}
 .keyView.is-executive .mode-toggle{font-size:14px}
-.keyView.is-executive .exec-filter{flex-basis:100%;margin-top:.3em;color:var(--note);font-size:.94em;overflow-wrap:anywhere}
-.keyView.is-executive .demo{font-size:.84em;color:var(--note)}
-.keyView .exec-headline{flex:none;display:flex;justify-content:space-between;align-items:center;padding:.1em 0 .32em}
-.keyView .exec-score{display:flex;align-items:baseline;gap:.48em;line-height:1}
-.keyView .exec-score strong{font-size:4.15em;font-weight:600;letter-spacing:-.04em}
-.keyView .exec-score strong:first-child,.keyView .exec-percent,.keyView .exec-count strong,.keyView .exec-fact strong{color:var(--sea)}
-.keyView .exec-score span{font-size:1.6em;color:var(--note)}
-.keyView .exec-headline p{font-size:1.18em;font-weight:500;margin-top:.18em}
-.keyView .exec-percent{font-weight:600;font-size:3.34em;letter-spacing:-.045em}
-.keyView .exec-headline.exec-large{font-size:.69em}
-.keyView .exec-chart{display:flex;flex-direction:column;flex:1 0 auto;min-width:0;border-top:1px solid var(--rule)}
-.keyView .exec-labels,.keyView .exec-site-row{display:flex;align-items:center;justify-content:space-between}
-.keyView .exec-labels{padding:.52em 0 .36em}
-.keyView .exec-labels h2{font-size:1.24em}
-.keyView .exec-labels span{color:var(--note);font-size:1.02em;font-weight:600}
-.keyView .exec-rows{display:flex;flex:1 0 auto;flex-direction:column;justify-content:space-evenly}
-.keyView .exec-site-row{flex:1 0 auto;max-height:3.9em;min-height:1.68em;font-size:1.15em;gap:.62em}
-.keyView .exec-site-row>strong{flex:0 0 3.2em;font-weight:600}
-.keyView .exec-track{display:flex;flex:1;min-width:0;height:.89em}
-.keyView .exec-track span:first-child{background:var(--sea);border-radius:2px 0 0 2px}
-.keyView .exec-track span:last-child{background:var(--steel);border-radius:0 2px 2px 0}
-.keyView .exec-count{min-width:3.74em;white-space:nowrap;text-align:right}
-.keyView .exec-count strong,.keyView .exec-count b{font-weight:600}
-.keyView .exec-count span,.keyView .exec-scope,.keyView .exec-empty{color:var(--note)}
-.keyView .exec-empty{margin:auto;text-align:center;font-size:1.22em}
-.keyView .exec-scope{font-size:.9em;padding-top:.36em}
-.keyView .exec-facts{display:flex;flex:none;align-items:stretch;background:var(--frost);padding:.88em 0;border-top:2px solid var(--sea)}
-.keyView .exec-fact{flex:1 1 0;display:flex;justify-content:center;align-items:center;gap:.58em;padding:0 .4em}
-.keyView .exec-fact+.exec-fact{border-left:1px solid var(--rule)}
-.keyView .exec-fact strong{font-size:2.28em;font-weight:600;letter-spacing:-.03em}
-.keyView .exec-fact p{font-size:.99em;line-height:1.24;color:var(--note)}
-.keyView .exec-fact b{color:var(--ink);font-weight:600;display:block}
-@container(max-width:300px){.keyView .exec-headline{font-size:.77em}.keyView .exec-site-row{font-size:1em}.keyView .exec-facts{flex-wrap:wrap}.keyView .exec-fact{flex-direction:column;text-align:center}}
+.keyView.is-executive .exec-filter{flex-basis:100%;margin-top:.25em;color:var(--note);font-size:.92em;overflow-wrap:anywhere}
+.keyView.is-executive .demo{font-size:.84em;color:var(--note);margin-bottom:.4em}
+.keyView.is-executive .notice{margin-bottom:.5em}
+.keyView.is-executive .detailPanel{font-size:14px}
+.keyView .exec-empty{margin:auto;text-align:center;font-size:1.22em;color:var(--note)}
+.keyView .exec-approved{--shade:var(--sea)}
+.keyView .exec-plan{--shade:var(--target)}
+.keyView .exec-later{--shade:var(--other)}
+.keyView .exec-review{--shade:var(--checks)}
+.keyView .exec-early{--shade:#f1ce7e;--tile-text:#493718}
+.keyView .exec-metrics{display:flex;flex:none;gap:.45em}
+.keyView .exec-stat{display:flex;align-items:center;gap:.31em;flex:1 1 0;min-width:0;border-top:.22em solid var(--shade);padding:.5em 0 .71em}
+.keyView .exec-stat strong{font-size:1.67em;color:var(--shade);font-weight:600;letter-spacing:-.05em}
+.keyView .exec-stat.exec-early strong{color:var(--early)}
+.keyView .exec-stat span{font-size:.86em;line-height:1.15;font-weight:500;overflow-wrap:anywhere}
+.keyView .exec-five .exec-stat{font-size:.84em}
+.keyView .exec-rows{display:flex;flex:1 1 auto;min-height:3em;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+.keyView .exec-group{display:flex;align-items:center;border-top:1px solid var(--rule);padding:.24em 0;flex:1 0 auto}
+.keyView.is-executive h2.exec-label{font-size:.96em;letter-spacing:-.025em;font-weight:600;width:33.85%;padding-right:.4em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.keyView .exec-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.21em;flex:1;min-width:0}
+.keyView button.exec-tile{background:var(--shade);color:var(--tile-text);font-weight:600;font-size:.80em;line-height:1;letter-spacing:-.02em;padding:0;border:none;border-radius:.26em;min-width:0;height:2.32em;white-space:nowrap}
+.keyView button.exec-tile:hover,.keyView button.exec-tile:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--bg)}
+.keyView .exec-dense button.exec-tile{height:1.92em}
+.keyView .exec-dense .exec-group{padding:.14em 0}
+.keyView .exec-facts{display:flex;align-items:center;flex:none;justify-content:space-between;background:var(--frost);padding:.55em .72em;margin-top:.35em;border-top:2px solid var(--sea)}
+.keyView .exec-facts h2{font-size:.96em;font-weight:600;letter-spacing:-.025em;line-height:1.14}
+.keyView .exec-quarter{display:flex;align-items:center;gap:.27em;border-left:1px solid var(--rule);padding-left:.68em}
+.keyView .exec-quarter span{font-size:.86em;color:var(--note)}
+.keyView .exec-quarter b{font-size:1.41em;font-weight:600;color:var(--target)}
+@container(max-width:280px){.keyView .exec-stat{flex-direction:column;align-items:start}.keyView .exec-strip{grid-template-columns:repeat(5,minmax(0,1fr))}.keyView .exec-quarter{padding-left:.3em;flex-direction:column}}
 body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI",Arial,sans-serif}#host{width:min(1200px,100%);height:760px;margin:auto;box-shadow:0 8px 30px #192e4820;border-radius:8px;overflow:hidden}@media(max-width:600px){body{padding:8px}#host{height:680px}}#host.is-executive{width:min(600px,100%);height:660px}</style><div id="host"></div><script>(() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -336,39 +337,321 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
     const index = Math.min(Math.max(0, Number.isFinite(page) ? Math.floor(page) : 0), pages - 1);
     return { matches, baseMatches, summary, asOf, page: index, pages, size: pageSize, rows: matches.slice(index * pageSize, (index + 1) * pageSize) };
   }
-  var executiveSites = /* @__PURE__ */ new Set(["ABO", "ADJ", "ADK", "AJG", "ARDG", "SCR"]);
   function siteCode(value) {
     const site = clean(value).toUpperCase().replace(/\s+/g, " ");
     return /^(?:ABBOTT DIAGNOSTICS SCARBOROUGH,? INC\.?|SCARBOROUGH|SCR\s*[-–·]\s*SCARBOROUGH)$/.test(site) ? "SCR" : site;
   }
-  function executiveSummary(records) {
-    const sites = /* @__PURE__ */ new Map(), months = /* @__PURE__ */ new Map();
-    let approved = 0, awaiting = 0;
-    for (const record of records) {
-      if (record.next === "Approved") {
-        approved++;
-        const month = new Date(record.target).toISOString().slice(0, 7);
-        months.set(month, (months.get(month) || 0) + 1);
-      } else if (record.next === "Approval") awaiting++;
-      const codes = new Set(record.sites.map(siteCode).filter(Boolean));
-      if (codes.size !== 1) continue;
-      const [site] = codes;
-      if (!executiveSites.has(site)) continue;
-      if (!sites.has(site)) sites.set(site, { site, total: 0, approved: 0 });
-      const group = sites.get(site);
-      group.total++;
-      if (record.next === "Approved") group.approved++;
+  var marketNames = [
+    ["AFG", "AF", "Afghanistan", "004", "Islamic State of Afghanistan"],
+    ["ALA", "AX", "\xC5land", "248", "\xC5land Islands"],
+    ["ALB", "AL", "Albania", "008", "Republic of Albania"],
+    ["DZA", "DZ", "Algeria", "012", "People's Democratic Republic of Algeria"],
+    ["ASM", "AS", "American Samoa", "016"],
+    ["AND", "AD", "Andorra", "020", "Principality of Andorra"],
+    ["AGO", "AO", "Angola", "024", "People's Republic of Angola"],
+    ["AIA", "AI", "Anguilla", "660"],
+    ["ATG", "AG", "Antigua and Barbuda", "028", "Antigua and Barb."],
+    ["ARG", "AR", "Argentina", "032", "Argentine Republic"],
+    ["ARM", "AM", "Armenia", "051", "Republic of Armenia"],
+    ["ABW", "AW", "Aruba", "533"],
+    ["AUS", "AU", "Australia", "036", "Commonwealth of Australia"],
+    ["AUT", "AT", "Austria", "040", "Republic of Austria"],
+    ["AZE", "AZ", "Azerbaijan", "031", "Republic of Azerbaijan"],
+    ["BHR", "BH", "Bahrain", "048", "Kingdom of Bahrain"],
+    ["BGD", "BD", "Bangladesh", "050", "People's Republic of Bangladesh"],
+    ["BRB", "BB", "Barbados", "052"],
+    ["BLR", "BY", "Belarus", "112", "Republic of Belarus"],
+    ["BEL", "BE", "Belgium", "056", "Kingdom of Belgium"],
+    ["BLZ", "BZ", "Belize", "084"],
+    ["BEN", "BJ", "Benin", "204", "Republic of Benin"],
+    ["BMU", "BM", "Bermuda", "060", "The Bermudas or Somers Isles"],
+    ["BTN", "BT", "Bhutan", "064", "Kingdom of Bhutan"],
+    ["BOL", "BO", "Bolivia", "068", "Plurinational State of Bolivia", "Bolivia (Plurinational State of)"],
+    ["BIH", "BA", "Bosnia and Herzegovina", "070", "Bosnia and Herz."],
+    ["BWA", "BW", "Botswana", "072", "Republic of Botswana"],
+    ["BRA", "BR", "Brazil", "076", "Federative Republic of Brazil"],
+    ["IOT", "IO", "British Indian Ocean Territory", "086", "Br. Indian Ocean Ter."],
+    ["VGB", "VG", "British Virgin Islands", "092", "British Virgin Is."],
+    ["BRN", "BN", "Brunei", "096", "Brunei Darussalam", "Negara Brunei Darussalam"],
+    ["BGR", "BG", "Bulgaria", "100", "Republic of Bulgaria"],
+    ["BFA", "BF", "Burkina Faso", "854"],
+    ["BDI", "BI", "Burundi", "108", "Republic of Burundi"],
+    ["KHM", "KH", "Cambodia", "116", "Kingdom of Cambodia"],
+    ["CMR", "CM", "Cameroon", "120", "Republic of Cameroon"],
+    ["CAN", "CA", "Canada", "124"],
+    ["CPV", "CV", "Cape Verde", "132", "Cabo Verde", "Republic of Cabo Verde", "Cape Verde Islands"],
+    ["CYM", "KY", "Cayman Islands", "136", "Cayman Is."],
+    ["CAF", "CF", "Central African Republic", "140", "Central African Rep."],
+    ["TCD", "TD", "Chad", "148", "Republic of Chad"],
+    ["CHL", "CL", "Chile", "152", "Republic of Chile"],
+    ["COL", "CO", "Colombia", "170", "Republic of Colombia"],
+    ["COM", "KM", "Comoros", "174", "Union of the Comoros"],
+    ["COK", "CK", "Cook Islands", "184", "Cook Is.", "Cook Islands (the) (NZ)"],
+    ["CRI", "CR", "Costa Rica", "188", "Republic of Costa Rica"],
+    ["HRV", "HR", "Croatia", "191", "Republic of Croatia"],
+    ["CUB", "CU", "Cuba", "192", "Republic of Cuba"],
+    ["CUW", "CW", "Cura\xE7ao", "531"],
+    ["CYP", "CY", "Cyprus", "196", "Republic of Cyprus"],
+    ["CZE", "CZ", "Czech Republic", "203", "Czechia", "\u010Cesko", "Czechia/Czech Republic"],
+    ["COD", "CD", "Democratic Republic of the Congo", "180", "Dem. Rep. Congo", "Congo, Democratic Republic of the", "Congo (the Democratic Republic of the)", "Congo (Democratic Republic of the)", "Congo (the Democratic Republic of the)/Democratic Republic of the Congo", "Congo (the Democratic Republic of the)/Democratic Republic of Congo"],
+    ["DNK", "DK", "Denmark", "208", "Kingdom of Denmark"],
+    ["DJI", "DJ", "Djibouti", "262", "Republic of Djibouti"],
+    ["DMA", "DM", "Dominica", "212", "Commonwealth of Dominica"],
+    ["DOM", "DO", "Dominican Republic", "214", "Dominican Rep.", "Dominican Republic (the)"],
+    ["TLS", "TL", "East Timor", "626", "Timor-Leste", "Democratic Republic of Timor-Leste"],
+    ["ECU", "EC", "Ecuador", "218", "Republic of Ecuador"],
+    ["EGY", "EG", "Egypt", "818", "Arab Republic of Egypt"],
+    ["SLV", "SV", "El Salvador", "222", "Republic of El Salvador"],
+    ["GNQ", "GQ", "Equatorial Guinea", "226", "Eq. Guinea", "Republic of Equatorial Guinea"],
+    ["ERI", "ER", "Eritrea", "232", "State of Eritrea"],
+    ["EST", "EE", "Estonia", "233", "Republic of Estonia"],
+    ["SWZ", "SZ", "Eswatini", "748", "Kingdom of eSwatini", "Swaziland"],
+    ["ETH", "ET", "Ethiopia", "231", "Federal Democratic Republic of Ethiopia"],
+    ["FLK", "FK", "Falkland Islands", "238", "Falkland Is.", "Falkland Islands / Malvinas", "Falkland Islands (Islas Malvinas)", "Islas Malvinas"],
+    ["FRO", "FO", "Faroe Islands", "234", "Faeroe Is.", "Faeroe Islands", "F\xF8royar Is. (Faeroe Is.)"],
+    ["FSM", "FM", "Federated States of Micronesia", "583", "Micronesia", "Micronesia, Federated States of"],
+    ["FJI", "FJ", "Fiji", "242", "Republic of Fiji"],
+    ["FIN", "FI", "Finland", "246", "Republic of Finland"],
+    ["FRA", "FR", "France", "250", "French Republic"],
+    ["PYF", "PF", "French Polynesia", "258", "Fr. Polynesia"],
+    ["ATF", "TF", "French Southern and Antarctic Lands", "260", "Fr. S. Antarctic Lands", "Territory of the French Southern and Antarctic Lands"],
+    ["GAB", "GA", "Gabon", "266", "Gabonese Republic"],
+    ["GEO", "GE", "Georgia", "268"],
+    ["DEU", "DE", "Germany", "276", "Federal Republic of Germany"],
+    ["GHA", "GH", "Ghana", "288", "Republic of Ghana"],
+    ["GRC", "GR", "Greece", "300", "Hellenic Republic"],
+    ["GRL", "GL", "Greenland", "304"],
+    ["GRD", "GD", "Grenada", "308"],
+    ["GUM", "GU", "Guam", "316", "Territory of Guam"],
+    ["GTM", "GT", "Guatemala", "320", "Republic of Guatemala"],
+    ["GGY", "GG", "Guernsey", "831", "Bailiwick of Guernsey"],
+    ["GIN", "GN", "Guinea", "324", "Republic of Guinea"],
+    ["GNB", "GW", "Guinea-Bissau", "624", "Republic of Guinea-Bissau"],
+    ["GUY", "GY", "Guyana", "328", "Co-operative Republic of Guyana"],
+    ["HTI", "HT", "Haiti", "332", "Republic of Haiti"],
+    ["HMD", "HM", "Heard Island and McDonald Islands", "334", "Heard I. and McDonald Is.", "Heard I. and McDonald Islands", "Territory of Heard Island and McDonald Islands"],
+    ["HND", "HN", "Honduras", "340", "Republic of Honduras"],
+    ["HKG", "HK", "Hong Kong", "344", "Hong Kong S.A.R.", "Hong Kong Special Administrative Region, PRC"],
+    ["HUN", "HU", "Hungary", "348", "Republic of Hungary"],
+    ["ISL", "IS", "Iceland", "352", "Republic of Iceland"],
+    ["IND", "IN", "India", "356", "Republic of India"],
+    ["IDN", "ID", "Indonesia", "360", "Republic of Indonesia"],
+    ["IRN", "IR", "Iran", "364", "Islamic Republic of Iran", "Iran (Islamic Republic of)"],
+    ["IRQ", "IQ", "Iraq", "368", "Republic of Iraq"],
+    ["IRL", "IE", "Ireland", "372"],
+    ["IMN", "IM", "Isle of Man", "833"],
+    ["ISR", "IL", "Israel", "376", "State of Israel"],
+    ["ITA", "IT", "Italy", "380", "Italian Republic"],
+    ["CIV", "CI", "Ivory Coast", "384", "C\xF4te d'Ivoire", "Republic of Ivory Coast", "Cote D'ivoire"],
+    ["JAM", "JM", "Jamaica", "388"],
+    ["JPN", "JP", "Japan", "392"],
+    ["JEY", "JE", "Jersey", "832", "Bailiwick of Jersey"],
+    ["JOR", "JO", "Jordan", "400", "Hashemite Kingdom of Jordan"],
+    ["KAZ", "KZ", "Kazakhstan", "398", "Republic of Kazakhstan"],
+    ["KEN", "KE", "Kenya", "404", "Republic of Kenya"],
+    ["KIR", "KI", "Kiribati", "296", "Republic of Kiribati"],
+    ["KWT", "KW", "Kuwait", "414", "State of Kuwait"],
+    ["KGZ", "KG", "Kyrgyzstan", "417", "Kyrgyz Republic"],
+    ["LAO", "LA", "Laos", "418", "Lao PDR", "Lao People's Democratic Republic", "Lao People's Democratic Republic (the)/Laos", "Lao People\u2019s Democratic Republic (the)/Laos"],
+    ["LVA", "LV", "Latvia", "428", "Republic of Latvia"],
+    ["LBN", "LB", "Lebanon", "422", "Lebanese Republic"],
+    ["LSO", "LS", "Lesotho", "426", "Kingdom of Lesotho"],
+    ["LBR", "LR", "Liberia", "430", "Republic of Liberia"],
+    ["LBY", "LY", "Libya", "434"],
+    ["LIE", "LI", "Liechtenstein", "438", "Principality of Liechtenstein"],
+    ["LTU", "LT", "Lithuania", "440", "Republic of Lithuania"],
+    ["LUX", "LU", "Luxembourg", "442", "Grand Duchy of Luxembourg"],
+    ["MAC", "MO", "Macau", "446", "Macao", "Macao S.A.R", "Macao Special Administrative Region, PRC"],
+    ["MDG", "MG", "Madagascar", "450", "Republic of Madagascar"],
+    ["MWI", "MW", "Malawi", "454", "Republic of Malawi"],
+    ["MYS", "MY", "Malaysia", "458"],
+    ["MDV", "MV", "Maldives", "462", "Republic of Maldives"],
+    ["MLI", "ML", "Mali", "466", "Republic of Mali"],
+    ["MLT", "MT", "Malta", "470", "Republic of Malta"],
+    ["MHL", "MH", "Marshall Islands", "584", "Marshall Is.", "Republic of the Marshall Islands"],
+    ["MRT", "MR", "Mauritania", "478", "Islamic Republic of Mauritania"],
+    ["MUS", "MU", "Mauritius", "480", "Republic of Mauritius"],
+    ["MEX", "MX", "Mexico", "484", "United Mexican States"],
+    ["MDA", "MD", "Moldova", "498", "Republic of Moldova"],
+    ["MCO", "MC", "Monaco", "492", "Principality of Monaco"],
+    ["MNG", "MN", "Mongolia", "496"],
+    ["MNE", "ME", "Montenegro", "499"],
+    ["MSR", "MS", "Montserrat", "500"],
+    ["MAR", "MA", "Morocco", "504", "Kingdom of Morocco"],
+    ["MOZ", "MZ", "Mozambique", "508", "Republic of Mozambique"],
+    ["MMR", "MM", "Myanmar", "104", "Republic of the Union of Myanmar", "Burma", "Myanmar/Burma"],
+    ["NAM", "NA", "Namibia", "516", "Republic of Namibia"],
+    ["NRU", "NR", "Nauru", "520", "Republic of Nauru"],
+    ["NPL", "NP", "Nepal", "524"],
+    ["NLD", "NL", "Netherlands", "528", "Kingdom of the Netherlands"],
+    ["NCL", "NC", "New Caledonia", "540"],
+    ["NZL", "NZ", "New Zealand", "554"],
+    ["NIC", "NI", "Nicaragua", "558", "Republic of Nicaragua"],
+    ["NER", "NE", "Niger", "562", "Republic of Niger"],
+    ["NGA", "NG", "Nigeria", "566", "Federal Republic of Nigeria"],
+    ["NIU", "NU", "Niue", "570"],
+    ["NFK", "NF", "Norfolk Island", "574", "Territory of Norfolk Island"],
+    ["PRK", "KP", "North Korea", "408", "Dem. Rep. Korea", "Democratic People's Republic of Korea", "Korea, North"],
+    ["MKD", "MK", "North Macedonia", "807", "Republic of North Macedonia", "Macedonia"],
+    ["MNP", "MP", "Northern Mariana Islands", "580", "N. Mariana Is.", "Commonwealth of the Northern Mariana Islands", "Northern Mariana Islands (the)"],
+    ["NOR", "NO", "Norway", "578", "Kingdom of Norway"],
+    ["OMN", "OM", "Oman", "512", "Sultanate of Oman"],
+    ["PAK", "PK", "Pakistan", "586", "Islamic Republic of Pakistan"],
+    ["PLW", "PW", "Palau", "585", "Republic of Palau"],
+    ["PSE", "PS", "Palestine", "275", "West Bank and Gaza"],
+    ["PAN", "PA", "Panama", "591", "Republic of Panama"],
+    ["PNG", "PG", "Papua New Guinea", "598", "Independent State of Papua New Guinea"],
+    ["PRY", "PY", "Paraguay", "600", "Republic of Paraguay"],
+    ["CHN", "CN", "People's Republic of China", "156", "China"],
+    ["PER", "PE", "Peru", "604", "Republic of Peru"],
+    ["PHL", "PH", "Philippines", "608", "Republic of the Philippines", "Philippines (the)"],
+    ["PCN", "PN", "Pitcairn Islands", "612", "Pitcairn Is.", "Pitcairn, Henderson, Ducie and Oeno Islands"],
+    ["POL", "PL", "Poland", "616", "Republic of Poland"],
+    ["PRT", "PT", "Portugal", "620", "Portuguese Republic"],
+    ["PRI", "PR", "Puerto Rico", "630", "Commonwealth of Puerto Rico"],
+    ["QAT", "QA", "Qatar", "634", "State of Qatar"],
+    ["COG", "CG", "Republic of the Congo", "178", "Congo, Republic of the"],
+    ["ROU", "RO", "Romania", "642"],
+    ["RUS", "RU", "Russia", "643", "Russian Federation", "Russian Federation (the)/Russia"],
+    ["RWA", "RW", "Rwanda", "646", "Republic of Rwanda"],
+    ["BLM", "BL", "Saint Barth\xE9lemy", "652", "St-Barth\xE9lemy"],
+    ["SHN", "SH", "Saint Helena", "654", "Saint Helena, Ascension, and Tristan da Cunha"],
+    ["KNA", "KN", "Saint Kitts and Nevis", "659", "St. Kitts and Nevis", "Federation of Saint Kitts and Nevis"],
+    ["LCA", "LC", "Saint Lucia", "662"],
+    ["MAF", "MF", "Saint Martin", "663", "St-Martin", "Saint-Martin (French part)"],
+    ["SPM", "PM", "Saint Pierre and Miquelon", "666", "St. Pierre and Miquelon"],
+    ["VCT", "VC", "Saint Vincent and the Grenadines", "670", "St. Vin. and Gren."],
+    ["WSM", "WS", "Samoa", "882", "Independent State of Samoa"],
+    ["SMR", "SM", "San Marino", "674", "Republic of San Marino"],
+    ["STP", "ST", "S\xE3o Tom\xE9 and Pr\xEDncipe", "678", "Democratic Republic of S\xE3o Tom\xE9 and Principe"],
+    ["SAU", "SA", "Saudi Arabia", "682", "Kingdom of Saudi Arabia"],
+    ["SEN", "SN", "Senegal", "686", "Republic of Senegal"],
+    ["SRB", "RS", "Serbia", "688", "Republic of Serbia"],
+    ["SYC", "SC", "Seychelles", "690", "Republic of Seychelles"],
+    ["SLE", "SL", "Sierra Leone", "694", "Republic of Sierra Leone"],
+    ["SGP", "SG", "Singapore", "702", "Republic of Singapore"],
+    ["SXM", "SX", "Sint Maarten", "534", "Sint Maarten (Dutch part)"],
+    ["SVK", "SK", "Slovakia", "703", "Slovak Republic"],
+    ["SVN", "SI", "Slovenia", "705", "Republic of Slovenia"],
+    ["SLB", "SB", "Solomon Islands", "090", "Solomon Is."],
+    ["SOM", "SO", "Somalia", "706", "Federal Republic of Somalia"],
+    ["ZAF", "ZA", "South Africa", "710", "Republic of South Africa"],
+    ["SGS", "GS", "South Georgia and the South Sandwich Islands", "239", "S. Geo. and the Is.", "South Georgia and the Islands"],
+    ["KOR", "KR", "South Korea", "410", "Republic of Korea", "Korea, South", "Korea (the Republic of)", "Korea (Republic of)", "Korea (the Republic of)/South Korea"],
+    ["SSD", "SS", "South Sudan", "728", "S. Sudan", "Republic of South Sudan"],
+    ["ESP", "ES", "Spain", "724", "Kingdom of Spain"],
+    ["LKA", "LK", "Sri Lanka", "144", "Democratic Socialist Republic of Sri Lanka"],
+    ["SDN", "SD", "Sudan", "729", "Republic of the Sudan"],
+    ["SUR", "SR", "Suriname", "740", "Republic of Suriname"],
+    ["SWE", "SE", "Sweden", "752", "Kingdom of Sweden"],
+    ["CHE", "CH", "Switzerland", "756", "Swiss Confederation"],
+    ["SYR", "SY", "Syria", "760", "Syrian Arab Republic"],
+    ["TWN", "TW", "Taiwan", "158"],
+    ["TJK", "TJ", "Tajikistan", "762", "Republic of Tajikistan"],
+    ["TZA", "TZ", "Tanzania", "834", "United Republic of Tanzania", "Tanzania, the United Republic of"],
+    ["THA", "TH", "Thailand", "764", "Kingdom of Thailand"],
+    ["BHS", "BS", "The Bahamas", "044", "Bahamas", "Commonwealth of the Bahamas", "Bahamas, The"],
+    ["GMB", "GM", "The Gambia", "270", "Gambia", "Republic of the Gambia", "Gambia, The"],
+    ["TGO", "TG", "Togo", "768", "Togolese Republic"],
+    ["TON", "TO", "Tonga", "776", "Kingdom of Tonga"],
+    ["TTO", "TT", "Trinidad and Tobago", "780", "Republic of Trinidad and Tobago"],
+    ["TUN", "TN", "Tunisia", "788", "Republic of Tunisia"],
+    ["TUR", "TR", "Turkey", "792", "Republic of Turkey"],
+    ["TKM", "TM", "Turkmenistan", "795"],
+    ["TCA", "TC", "Turks and Caicos Islands", "796", "Turks and Caicos Is."],
+    ["TUV", "TV", "Tuvalu", "798"],
+    ["UGA", "UG", "Uganda", "800", "Republic of Uganda"],
+    ["UKR", "UA", "Ukraine", "804"],
+    ["ARE", "AE", "United Arab Emirates", "784", "United Arab Emirates (the)"],
+    ["GBR", "GB", "United Kingdom", "826", "United Kingdom of Great Britain and Northern Ireland"],
+    ["USA", "US", "United States of America", "840", "United States"],
+    ["VIR", "VI", "United States Virgin Islands", "850", "U.S. Virgin Is.", "Virgin Islands of the United States"],
+    ["URY", "UY", "Uruguay", "858", "Oriental Republic of Uruguay"],
+    ["UZB", "UZ", "Uzbekistan", "860", "Republic of Uzbekistan"],
+    ["VUT", "VU", "Vanuatu", "548", "Republic of Vanuatu"],
+    ["VAT", "VA", "Vatican City", "336", "Vatican", "State of the Vatican City", "Holy See (Vatican City)", "Holy See"],
+    ["VEN", "VE", "Venezuela", "862", "Bolivarian Republic of Venezuela"],
+    ["VNM", "VN", "Vietnam", "704", "Socialist Republic of Vietnam"],
+    ["WLF", "WF", "Wallis and Futuna", "876", "Wallis and Futuna Is.", "Wallis and Futuna Islands"],
+    ["ESH", "EH", "Western Sahara", "732", "W. Sahara", "Sahrawi Arab Democratic Republic"],
+    ["YEM", "YE", "Yemen", "887", "Republic of Yemen"],
+    ["ZMB", "ZM", "Zambia", "894", "Republic of Zambia"],
+    ["ZWE", "ZW", "Zimbabwe", "716", "Republic of Zimbabwe"]
+  ];
+  var marketKey = (value) => {
+    const key = clean(value).normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+    return /^\d{1,3}$/.test(key) ? key.padStart(3, "0") : key;
+  };
+  var marketIndex = /* @__PURE__ */ new Map();
+  for (const [code, short2, name, number, ...aliases] of marketNames) {
+    for (const value of [code, short2, name, number, ...aliases]) {
+      const key = marketKey(value);
+      if (!key) continue;
+      if (!marketIndex.has(key)) marketIndex.set(key, { code, name });
+      else if (marketIndex.get(key)?.code !== code) marketIndex.set(key, null);
     }
-    const peak = Math.max(0, ...months.values());
-    const peakMonths = [...months.keys()].filter((key) => months.get(key) === peak).sort();
+  }
+  for (const [code, ...labels] of [
+    ["EU", "European Union", "European Union (EU - Multicountry)", "EU Multicountry"],
+    ["WHO", "WHO (Multi-country)"]
+  ]) {
+    for (const name of [code, ...labels]) marketIndex.set(marketKey(name), { code, name: labels[0], group: true });
+  }
+  function tileMarket(record, markets) {
+    const unique2 = /* @__PURE__ */ new Map();
+    for (const raw of record.countries) {
+      const key = marketKey(raw);
+      if (!key || /^(?:not recorded|not provided|unknown|n\/a|unassigned|[-–—])$/.test(key)) continue;
+      const entry = marketIndex.get(key);
+      if (entry && !entry.group) markets.add(entry.code);
+      unique2.set(entry?.code || "raw:" + key, entry || { code: "?", name: raw });
+    }
+    if (!unique2.size) return { code: "\u2014", market: "Not recorded" };
+    const entries = [...unique2.values()];
     return {
-      total: records.length,
-      approved,
-      awaiting,
-      peak,
-      peakMonths,
-      sites: [...sites.values()].sort((a, b) => b.total - a.total || a.site.localeCompare(b.site))
+      code: entries.length === 1 ? entries[0].code : "+" + entries.length,
+      market: entries.map((entry) => entry.name).join(", ")
     };
+  }
+  function executiveProduct(record) {
+    const product = clean(record.products[0]).replace(/\s+/g, " ");
+    if (!product) return "Product not recorded";
+    if (/^Determine\b/i.test(product)) return "Determine";
+    if (/^Clearview\s+PBP2a\b/i.test(product)) return "Clearview PBP2a";
+    if (/^Bioline\b/i.test(product)) return "Bioline";
+    if (/^CheckNOW\b/i.test(product)) return "CheckNOW";
+    if (/^Antenatal Care\b/i.test(product)) return "Antenatal Care";
+    if (/^Chase Buffer\b/i.test(product)) return "Chase Buffer";
+    if (/^ABON rapid tests?\b/i.test(product) || /\bABON\b/i.test(product) && /\b(?:rapid test|antigen detection test|tri[- ]line)\b/i.test(product)) return "ABON rapid tests";
+    return product;
+  }
+  var tileOrder = { approved: 0, plan: 1, later: 2, early: 3, review: 4 };
+  function executiveSummary(records) {
+    const groups = /* @__PURE__ */ new Map(), markets = /* @__PURE__ */ new Set();
+    const result = { total: records.length, marketCount: 0, groups: [], approved: 0, planned: 0, later: 0, early: 0, review: 0, quarters: [0, 0, 0, 0] };
+    for (const record of records) {
+      const label = executiveProduct(record), key = label.toLowerCase();
+      if (!groups.has(key)) groups.set(key, { label, tiles: [] });
+      const date = Number.isFinite(record.target) ? new Date(record.target) : null;
+      const year = date ? date.getUTCFullYear() : null;
+      const quarter = date ? Math.floor(date.getUTCMonth() / 3) + 1 : null;
+      let kind = "review";
+      if (record.next === "Approved" && date) kind = "approved";
+      else if (record.next === "Approval" && date) kind = year === 2027 ? "plan" : "later";
+      else if (record.next === "Submission" || record.next === "Dispatch") kind = "early";
+      if (kind === "plan") {
+        result.planned++;
+        result.quarters[quarter - 1]++;
+      } else result[kind]++;
+      groups.get(key).tiles.push({ record, ...tileMarket(record, markets), kind, year, quarter });
+    }
+    result.marketCount = markets.size;
+    const approvedCount = (group) => group.tiles.filter((t) => t.kind === "approved").length;
+    result.groups = [...groups.values()].sort((a, b) => b.tiles.length - a.tiles.length || approvedCount(b) - approvedCount(a) || a.label.localeCompare(b.label, "en"));
+    for (const group of result.groups) {
+      group.tiles.sort((a, b) => tileOrder[a.kind] - tileOrder[b.kind] || (a.record.target ?? Infinity) - (b.record.target ?? Infinity) || a.record.id.localeCompare(b.record.id, "en"));
+    }
+    return result;
   }
 
   // key-submissions.ui.js
@@ -417,78 +700,128 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
     cell.title = stage + ": " + ["Original", "Latest", "Actual"].filter((prefix) => record.dates[prefix + stage]).map((prefix) => prefix + " " + dateText(record, prefix + stage)).join(" \xB7 ");
     return cell;
   }
-  function executivePanel(root2, records) {
-    const { total, approved, awaiting, peak, peakMonths, sites } = executiveSummary(records);
-    if (!total) {
+  function executivePanel(root2, title, scope, records, onChange) {
+    const stats = executiveSummary(records);
+    const total = el("strong", stats.total.toLocaleString("en-US"));
+    total.dataset.testid = "exec-total";
+    title.replaceChildren(total, document.createTextNode(stats.total === 1 ? " Key Submission" : " Key Submissions"));
+    scope.textContent = stats.marketCount + " " + (stats.marketCount === 1 ? "market" : "markets");
+    scope.title = "Distinct recognised markets across the selected submissions";
+    if (!stats.total) {
       const empty = el("p", "No key submissions match the current filters.", "exec-empty");
       empty.setAttribute("role", "status");
       root2.append(empty);
       return;
     }
-    const headline = el("section", void 0, "exec-headline");
-    const score = el("div", void 0, "exec-score");
-    function figure(n, key) {
-      const item = el("strong", n.toLocaleString("en-US"));
-      item.dataset.testid = "exec-" + key;
-      return item;
+    const tiles = stats.groups.flatMap((group) => group.tiles);
+    function yearLabel(kind, otherwise) {
+      const years = new Set(tiles.filter((t) => t.kind === kind).map((t) => t.year));
+      return years.size === 1 ? String([...years][0]) : otherwise;
     }
-    score.append(figure(approved, "approved"), el("span", "of"), figure(total, "total"));
-    const statement = el("div");
-    statement.append(score, el("p", "with an approval recorded"));
-    const rounded = Math.round(100 * approved / total);
-    const share = rounded === 0 && approved > 0 ? "<1" : rounded === 100 && approved < total ? ">99" : String(rounded);
-    const fraction = el("strong", share + "%", "exec-percent");
-    fraction.title = "Share of selected key submissions with an approval recorded";
-    headline.append(statement, fraction);
-    if (total >= 1e3) headline.classList.add("exec-large");
-    root2.append(headline);
-    const chart = el("section", void 0, "exec-chart");
-    chart.setAttribute("aria-label", "Key submissions with one confirmed main site");
-    if (sites.length) {
-      const heading = el("div", void 0, "exec-labels");
-      heading.append(el("h2", "By site"), el("span", "Approved / Total"));
-      chart.append(heading);
-      const bars = el("div", void 0, "exec-rows"), max = sites[0].total;
-      for (const entry of sites) {
-        const row = el("div", void 0, "exec-site-row");
-        const track = el("div", void 0, "exec-track");
-        track.setAttribute("aria-hidden", "true");
-        for (const count of [entry.approved, entry.total - entry.approved]) {
-          const segment = el("span");
-          segment.style.width = 100 * count / max + "%";
-          track.append(segment);
-        }
-        const caption = el("span", void 0, "exec-count");
-        caption.append(el("strong", String(entry.approved)), el("span", " / "), el("b", String(entry.total)));
-        row.append(el("strong", entry.site), track, caption);
-        bars.append(row);
+    const metrics = el("section", void 0, "exec-metrics");
+    metrics.setAttribute("aria-label", "Submission milestones");
+    function metric(kind, count, key, label, when, hint) {
+      const part = el("div", void 0, "exec-stat exec-" + kind);
+      const number = el("strong", String(count));
+      number.dataset.testid = "exec-" + key;
+      const name = el("span", label);
+      if (when) name.append(el("br"), document.createTextNode(when));
+      part.title = hint;
+      part.setAttribute("aria-label", count + " " + hint);
+      part.append(number, name);
+      metrics.append(part);
+    }
+    metric("approved", stats.approved, "approved", "Approved", yearLabel("approved", ""), "submissions with a recorded approval");
+    metric("plan", stats.planned, "planned", "Planned", "2027", "submissions with an approval target in 2027");
+    if (stats.later) metric("later", stats.later, "other-planned", "Planned", yearLabel("later", "other years"), "submissions with an approval target outside 2027");
+    if (stats.early) {
+      const pending = tiles.filter((t) => t.record.next === "Dispatch").length;
+      metric("early", stats.early, "early", pending ? "Dispatch" + (pending < stats.early ? " /" : "") : "Submission", pending && pending < stats.early ? "submission" : "", pending + " awaiting dispatch and " + (stats.early - pending) + " awaiting submission");
+    }
+    if (stats.review) metric("review", stats.review, "review", "Check", "dates", "submissions needing date review");
+    if (metrics.children.length >= 5) metrics.classList.add("exec-five");
+    root2.append(metrics);
+    const grid = el("div", void 0, "exec-rows");
+    grid.setAttribute("role", "list");
+    grid.setAttribute("aria-label", "One market tile per key submission, grouped by product");
+    const lineCount = stats.groups.reduce((n, g) => n + Math.ceil(g.tiles.length / 7), 0);
+    if (lineCount > 8) grid.classList.add("exec-dense");
+    for (const { label, tiles: items } of stats.groups) {
+      const group = el("div", void 0, "exec-group");
+      group.setAttribute("role", "listitem");
+      const name = el("h2", label, "exec-label");
+      name.title = label + " \xB7 " + items.length;
+      const strip = el("div", void 0, "exec-strip");
+      for (const { record, code, kind } of items) {
+        const tile = action(code, () => onChange({ selected: record.id }), "exec-tile exec-" + kind, "exec-record-" + record.id);
+        tile.dataset.recordId = record.id;
+        tile.dataset.kind = kind;
+        const milestone = kind === "review" ? "Check dates" : record.next === "Approved" ? "Approved" : record.next + " target";
+        const details = [record.id, joined(record.products), joined(record.countries), milestone + (kind === "review" ? "" : " \xB7 " + fmt(record.target))];
+        tile.title = details.join("\n");
+        tile.setAttribute("aria-label", details.join(" \xB7 "));
+        strip.append(tile);
       }
-      chart.append(bars);
-      if (sites.reduce((n, site) => n + site.total, 0) < total) chart.append(el("p", "Confirmed main site assignments only", "exec-scope"));
-    } else {
-      chart.append(el("p", "No confirmed main site assignments", "exec-empty"));
+      group.append(name, strip);
+      grid.append(group);
     }
-    root2.append(chart);
+    root2.append(grid);
     const facts = el("section", void 0, "exec-facts");
-    function fact(count, caption, detail) {
-      const group = el("div", void 0, "exec-fact");
-      const label = el("p", caption);
-      if (detail) label.append(el("b", detail));
-      group.append(el("strong", String(count)), label);
-      facts.append(group);
+    const heading = el("h2", "2027 approval");
+    heading.append(el("br"), document.createTextNode("targets"));
+    facts.append(heading);
+    stats.quarters.forEach((value, i) => {
+      const stat = el("div", void 0, "exec-quarter");
+      stat.append(el("span", "Q" + (i + 1)), el("b", String(value)));
+      facts.append(stat);
+    });
+    root2.append(facts);
+  }
+  function showDetails(root2, view, state2, onChange) {
+    const record = view.matches.find((item) => item.id === state2.selected);
+    if (record) {
+      const panel = el("section", void 0, "detailPanel");
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-modal", "true");
+      panel.setAttribute("aria-label", "Submission details");
+      const detailHead = el("div", void 0, "detail-head"), close = action("Close details", () => onChange({ selected: null }), "close", "close-details");
+      detailHead.append(el("h2", record.id), close);
+      panel.append(detailHead, el("p", record.status, "status " + color(record.status)), el("p", joined(record.products), "detail-products"));
+      const facts = el("dl", void 0, "detail-facts");
+      for (const [label, value] of [["Countries", joined(record.countries)], ["Sites", joined(record.sites)], ["Regulatory objectives", joined(record.ros)], ["Business unit", "ID"], ["Key flag", "Key Submission"], ["Dispatch required", record.dispatchRequired.label]]) info(facts, label, value);
+      panel.append(facts);
+      const milestones = el("div", void 0, "detail-milestones");
+      for (const stage of ["Dispatch", "Submission", "Approval"]) {
+        const card = el("section", void 0, "date-card");
+        card.append(el("h3", stage));
+        const dates = el("dl");
+        for (const prefix of ["Original", "Latest", "Actual"]) if (dateRoles.includes(prefix + stage)) info(dates, prefix === "Latest" ? "Latest plan" : prefix === "Original" ? "Original plan" : "Actual", dateText(record, prefix + stage));
+        card.append(dates);
+        milestones.append(card);
+      }
+      panel.append(milestones);
+      const evidence = el("dl", void 0, "detail-facts detail-evidence");
+      info(evidence, "Next milestone", record.next + " \xB7 " + fmt(record.target));
+      info(evidence, "Recorded dispatch flag values", joined(record.dispatchRequired.values));
+      info(evidence, "2026 scope", record.scopeSource + " \xB7 " + fmt(record.scopeDate) + (record.alternativeScope ? " \u2014 alternative year reference; dispatch not required" : " \u2014 dispatch year reference"));
+      info(evidence, "Date checks", record.issues.length ? record.issues.map((key) => key.replace(/([a-z])([A-Z])/g, "$1 $2")).join("; ") : "No conflicting or invalid mapped date values");
+      panel.append(evidence);
+      root2.append(panel);
+      close.focus();
+      panel.onkeydown = (e) => {
+        if (e.key === "Tab") {
+          const focusable = [...panel.querySelectorAll('button,input,select,textarea,[tabindex="0"]')];
+          const first = focusable[0], last = focusable[focusable.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last?.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first?.focus();
+          }
+        }
+      };
     }
-    if (awaiting) fact(awaiting, "Awaiting", "approval");
-    else if (sites.length) fact(sites.length, sites.length === 1 ? "Site" : "Sites", "represented");
-    if (peak) {
-      const monthNames = peakMonths.map((m) => (/* @__PURE__ */ new Date(m + "-01T00:00:00Z")).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }));
-      const paired = peakMonths.length === 2 && peakMonths.every((m) => m.startsWith("2026-"));
-      const when = monthNames.length === 1 ? monthNames[0] : paired ? monthNames.map((m) => m.split(" ")[0]).join(" & ") : "Tie across " + monthNames.length + " months";
-      fact(peak, "Peak approvals", when);
-      facts.lastChild.title = monthNames.join(", ") + " \xB7 " + peak + " approved submissions per month";
-    } else if (!awaiting) {
-      fact(records.filter((record) => Number.isFinite(record.dates.ActualSubmission.value)).length, "Actual submission", "date recorded");
-    }
-    if (facts.childElementCount) root2.append(facts);
   }
   function render(root2, rows2, { state: state2 = {}, onChange = (patch) => {
   }, missing = [], notice = "", synthetic = false, dispatchMapped = true, viewport = {}, now = /* @__PURE__ */ new Date() } = {}) {
@@ -527,7 +860,7 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
     navigation.append(alternate, mode);
     if (executive) {
       root2.classList.add("is-executive");
-      root2.style.setProperty("--exec-unit", Math.max(11, Math.min(38, width / 30, height / 32)) + "px");
+      root2.style.setProperty("--exec-unit", Math.max(10, Math.min(44, width / 30, height / 33)) + "px");
       title.textContent = "Key Submissions";
       scope.textContent = "2026 \xB7 ID";
       identity.replaceChildren(title, scope);
@@ -553,7 +886,8 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
     const result = collect(rows2, { dispatchFilter, dispatchMapped }), initial = selectPage(result.records, { ...state2, size: 10, asOf }), summary = el("div", void 0, "summary");
     summary.setAttribute("aria-label", "Submission summary");
     if (executive) {
-      executivePanel(root2, initial.matches);
+      executivePanel(root2, title, scope, initial.matches, onChange);
+      showDetails(root2, initial, state2, onChange);
       return initial;
     }
     for (const [key, label, tone] of [["total", "Key submissions", "neutral"], ["overdue", "Overdue", "red"], ["due30", "Due in 30 days", "amber"], ["approved", "Approved", "green"]]) {
@@ -595,8 +929,8 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
       searchWrap.append(search);
       controls.append(searchWrap);
       const allOptions = (values, selected) => [{ key: "all", label: "All" }, ...unique([...values, ...selected && selected !== "all" ? [selected] : []]).map((value) => ({ key: value, label: value }))];
-      select("site", "Site", allOptions(result.records.flatMap((record2) => record2.sites), state2.site), state2.site || "all");
-      select("country", "Country", allOptions(result.records.flatMap((record2) => record2.countries), state2.country), state2.country || "all");
+      select("site", "Site", allOptions(result.records.flatMap((record) => record.sites), state2.site), state2.site || "all");
+      select("country", "Country", allOptions(result.records.flatMap((record) => record.countries), state2.country), state2.country || "all");
       select("stage", "Stage", stageOptions, state2.stage || "all");
       select("attention", "Attention", attentionOptions, state2.attention || "all");
       select("sort", "Sort by", sortOptions, state2.sort || "next");
@@ -649,7 +983,7 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
     if (!presentation) {
       checks = el("details", void 0, "checks");
       checks.append(el("summary", "Scope and data checks"), el("p", "Only Key Submission records in ID. One row per submission. Year uses actual dispatch, latest planned dispatch, then original plan. Only when dispatch is explicitly False and all dispatch dates are blank, the alternative year reference uses actual submission, latest submission, actual approval, then latest approval. Invalid or conflicting higher-priority dates block fallback. No dispatch date is invented."));
-      checks.append(el("p", result.undated.length + " without a usable year reference \xB7 " + result.excluded.length + " excluded for date issues \xB7 " + result.outside.length + " outside 2026 \xB7 " + result.unidentified + " key ID rows without a submission ID. " + result.records.filter((record2) => record2.alternativeScope).length + " records use an alternative 2026 reference. Dispatch flag: " + (dispatchMapped ? "mapped; blank and review values are not treated as False." : "field not mapped; existing date rules retained.")));
+      checks.append(el("p", result.undated.length + " without a usable year reference \xB7 " + result.excluded.length + " excluded for date issues \xB7 " + result.outside.length + " outside 2026 \xB7 " + result.unidentified + " key ID rows without a submission ID. " + result.records.filter((record) => record.alternativeScope).length + " records use an alternative 2026 reference. Dispatch flag: " + (dispatchMapped ? "mapped; blank and review values are not treated as False." : "field not mapped; existing date rules retained.")));
       const issues = el("ul");
       for (const issue of result.excluded) issues.append(el("li", issue.id + ": " + issue.reason));
       for (const id of result.undated) issues.append(el("li", id + ": no usable date for year scope"));
@@ -669,41 +1003,41 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
       wrap.classList.toggle("roomy-cards", cardHeight >= 82);
       wrap.dataset.columns = String(columns);
     }
-    for (const record2 of view.rows) {
+    for (const record of view.rows) {
       const tr = el(presentation ? "article" : "tr");
-      tr.dataset.recordId = record2.id;
+      tr.dataset.recordId = record.id;
       if (presentation) tr.setAttribute("role", "listitem");
-      const nextInfo = describeNext(record2, { asOf });
+      const nextInfo = describeNext(record, { asOf });
       tr.className = (presentation ? "key-card " : "") + "row-" + nextInfo.kind;
-      const main = el(presentation ? "div" : "td", void 0, "product-cell"), open = action(short(record2.products), () => onChange({ selected: record2.id }), "record", "record-" + record2.id);
-      open.dataset.recordId = record2.id;
-      open.setAttribute("aria-label", "Details for " + record2.id);
-      open.title = record2.id + " \xB7 " + record2.status + "\n" + joined(record2.products);
+      const main = el(presentation ? "div" : "td", void 0, "product-cell"), open = action(short(record.products), () => onChange({ selected: record.id }), "record", "record-" + record.id);
+      open.dataset.recordId = record.id;
+      open.setAttribute("aria-label", "Details for " + record.id);
+      open.title = record.id + " \xB7 " + record.status + "\n" + joined(record.products);
       main.append(open);
-      const meta = el("div", void 0, "record-meta"), dot = el("span", void 0, "dot " + color(record2.status));
-      dot.title = record2.status;
-      dot.setAttribute("aria-label", "State: " + record2.status);
-      meta.append(el("span", record2.id, "submission-id"), dot, el("span", record2.status, "record-state"));
-      meta.title = record2.id + " \xB7 " + record2.status;
+      const meta = el("div", void 0, "record-meta"), dot = el("span", void 0, "dot " + color(record.status));
+      dot.title = record.status;
+      dot.setAttribute("aria-label", "State: " + record.status);
+      meta.append(el("span", record.id, "submission-id"), dot, el("span", record.status, "record-state"));
+      meta.title = record.id + " \xB7 " + record.status;
       main.append(meta);
       const context = el(presentation ? "div" : "td", void 0, "country");
-      const country = el("span", short(record2.countries), "country-value");
-      country.title = joined(record2.countries);
-      const siteLabel = presentation && record2.sites.length > 1 ? record2.sites.length + " sites" : short(record2.sites), site = el("span", siteLabel, "site-value" + (presentation ? " site-badge" : ""));
-      site.title = "Site: " + joined(record2.sites);
-      site.setAttribute("aria-label", "Site: " + joined(record2.sites));
+      const country = el("span", short(record.countries), "country-value");
+      country.title = joined(record.countries);
+      const siteLabel = presentation && record.sites.length > 1 ? record.sites.length + " sites" : short(record.sites), site = el("span", siteLabel, "site-value" + (presentation ? " site-badge" : ""));
+      site.title = "Site: " + joined(record.sites);
+      site.setAttribute("aria-label", "Site: " + joined(record.sites));
       context.append(country, site);
       const milestone = el(presentation ? "div" : "td", void 0, "milestone");
-      milestone.append(el("span", record2.next, "next-label"), el("strong", nextInfo.missingTarget ? "Date needed" : record2.next === "Check dates" ? "Review dates" : fmt(record2.target), "next-date"));
+      milestone.append(el("span", record.next, "next-label"), el("strong", nextInfo.missingTarget ? "Date needed" : record.next === "Check dates" ? "Review dates" : fmt(record.target), "next-date"));
       if (nextInfo.label) milestone.append(el("span", presentation && nextInfo.missingTarget ? "Missing target" : nextInfo.label, "due-label " + nextInfo.kind));
-      milestone.title = record2.next + " \xB7 " + fmt(record2.target) + " \xB7 " + nextInfo.label + (record2.issues.length ? " \xB7 Check " + record2.issues.join(", ") : "");
+      milestone.title = record.next + " \xB7 " + fmt(record.target) + " \xB7 " + nextInfo.label + (record.issues.length ? " \xB7 Check " + record.issues.join(", ") : "");
       if (presentation) {
         main.append(context, meta);
         tr.append(main, milestone);
         wrap.append(tr);
       } else {
         tr.append(main, context);
-        if (wide) for (const stage of ["Dispatch", "Submission", "Approval"]) tr.append(milestoneCell(record2, stage));
+        if (wide) for (const stage of ["Dispatch", "Submission", "Approval"]) tr.append(milestoneCell(record, stage));
         tr.append(milestone);
         body.append(tr);
       }
@@ -718,82 +1052,12 @@ body{margin:0;padding:20px;background:#eaf0f8;font:14px "Wallace Sans","Segoe UI
     prev.onclick = () => onChange({ page: view.page - 1, selected: null });
     next.onclick = () => onChange({ page: view.page + 1, selected: null });
     range.textContent = view.matches.length ? view.page * size + 1 + "\u2013" + (view.page * size + view.rows.length) + " of " + view.matches.length + " \xB7 Page " + (view.page + 1) + " of " + view.pages : "0 matches";
-    const record = view.matches.find((item) => item.id === state2.selected);
-    if (record) {
-      const panel = el("section", void 0, "detailPanel");
-      panel.setAttribute("role", "dialog");
-      panel.setAttribute("aria-modal", "true");
-      panel.setAttribute("aria-label", "Submission details");
-      const detailHead = el("div", void 0, "detail-head"), close = action("Close details", () => onChange({ selected: null }), "close", "close-details");
-      detailHead.append(el("h2", record.id), close);
-      panel.append(detailHead, el("p", record.status, "status " + color(record.status)), el("p", joined(record.products), "detail-products"));
-      const facts = el("dl", void 0, "detail-facts");
-      for (const [label, value] of [["Countries", joined(record.countries)], ["Sites", joined(record.sites)], ["Regulatory objectives", joined(record.ros)], ["Business unit", "ID"], ["Key flag", "Key Submission"], ["Dispatch required", record.dispatchRequired.label]]) info(facts, label, value);
-      panel.append(facts);
-      const milestones = el("div", void 0, "detail-milestones");
-      for (const stage of ["Dispatch", "Submission", "Approval"]) {
-        const card = el("section", void 0, "date-card");
-        card.append(el("h3", stage));
-        const dates = el("dl");
-        for (const prefix of ["Original", "Latest", "Actual"]) if (dateRoles.includes(prefix + stage)) info(dates, prefix === "Latest" ? "Latest plan" : prefix === "Original" ? "Original plan" : "Actual", dateText(record, prefix + stage));
-        card.append(dates);
-        milestones.append(card);
-      }
-      panel.append(milestones);
-      const evidence = el("dl", void 0, "detail-facts detail-evidence");
-      info(evidence, "Next milestone", record.next + " \xB7 " + fmt(record.target));
-      info(evidence, "Recorded dispatch flag values", joined(record.dispatchRequired.values));
-      info(evidence, "2026 scope", record.scopeSource + " \xB7 " + fmt(record.scopeDate) + (record.alternativeScope ? " \u2014 alternative year reference; dispatch not required" : " \u2014 dispatch year reference"));
-      info(evidence, "Date checks", record.issues.length ? record.issues.map((key) => key.replace(/([a-z])([A-Z])/g, "$1 $2")).join("; ") : "No conflicting or invalid mapped date values");
-      panel.append(evidence);
-      root2.append(panel);
-      close.focus();
-      panel.onkeydown = (e) => {
-        if (e.key === "Tab") {
-          const focusable = [...panel.querySelectorAll('button,input,select,textarea,[tabindex="0"]')];
-          const first = focusable[0], last = focusable[focusable.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
-            e.preventDefault();
-            last?.focus();
-          } else if (!e.shiftKey && document.activeElement === last) {
-            e.preventDefault();
-            first?.focus();
-          }
-        }
-      };
-    }
+    showDetails(root2, view, state2, onChange);
     return view;
   }
 
   // key-demo-entry.js
-  var rows = [];
-  for (const [Site, size, approved] of [["ADK", 7, 4], ["SCR", 5, 3], ["ADJ", 4, 2], ["ABO", 3, 2], ["AJG", 3, 1], ["ARDG", 2, 1]]) {
-    for (let pos = 0; pos < size; pos++) {
-      const i = rows.length, n = String(i + 1).padStart(3, "0"), done = pos < approved;
-      rows.push({
-        SubID: "SUB-DEMO-" + n,
-        ROID: "RO-DEMO-" + n,
-        KeySubmission: "Key Submissions",
-        BusinessUnit: "ID",
-        DispatchRequired: i % 6 !== 0,
-        Product: ["Rapid diagnostic assay for infectious disease screening", "Molecular diagnostic panel and laboratory kit", "Portable diagnostic reader and connected accessories", "Immunoassay test for professional laboratory use"][i % 4] + " " + (i + 1),
-        Country: ["France", "Germany", "Mexico", "Mozambique", "Ireland", "Thailand"][i % 6],
-        Site,
-        SubStatus: done ? "Completed" : i === 23 ? "Planned" : i === 21 ? "In Progress" : "Sent To Health Authority",
-        OriginalDispatch: i % 6 === 0 ? null : "2026-01-08",
-        LatestDispatch: i % 6 === 0 ? null : i === 23 ? "2026-12-16" : "2026-01-09",
-        ActualDispatch: i % 6 === 0 || i === 23 ? null : "2026-01-08",
-        LatestSubmission: i === 21 ? "2026-12-01" : "2026-02-01",
-        ActualSubmission: i === 21 || i === 23 ? null : "2026-01-28",
-        LatestApproval: done ? "2026-11-18" : "2027-02-01",
-        ActualApproval: done ? "2026-" + String(3 + i % 8).padStart(2, "0") + "-12" : null
-      });
-    }
-  }
-  rows.push({ ...rows[0], Product: "Additional diagnostic assay", Country: "Portugal" });
-  rows.push({ ...rows[1], SubID: "NON-KEY", KeySubmission: "Non-Key Submissions" });
-  rows.push({ ...rows[1], SubID: "OTHER-BU", BusinessUnit: "CMI" });
-  rows.push({ ...rows[1], SubID: "OTHER-YEAR", ActualDispatch: "2027-01-01" });
+  var rows = [{ "SubID": "SUB-DEMO-001", "ROID": "RO-DEMO-001", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Ireland", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-03-11", "ActualApproval": "2026-03-11" }, { "SubID": "SUB-DEMO-002", "ROID": "RO-DEMO-002", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Ireland", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-03-11", "ActualApproval": "2026-03-11" }, { "SubID": "SUB-DEMO-003", "ROID": "RO-DEMO-003", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Germany", "Site": "AJG", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-07-12", "ActualApproval": "2026-07-12" }, { "SubID": "SUB-DEMO-004", "ROID": "RO-DEMO-004", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "France", "Site": "ADK", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-01-19", "ActualApproval": null }, { "SubID": "SUB-DEMO-005", "ROID": "RO-DEMO-005", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Spain", "Site": "SCR", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-02-10", "ActualApproval": null }, { "SubID": "SUB-DEMO-006", "ROID": "RO-DEMO-006", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Italy", "Site": "ADJ", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-03-16", "ActualApproval": null }, { "SubID": "SUB-DEMO-007", "ROID": "RO-DEMO-007", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Portugal", "Site": "ABO", "SubStatus": "In Progress", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-12-15", "ActualSubmission": null, "LatestApproval": null, "ActualApproval": null }, { "SubID": "SUB-DEMO-008", "ROID": "RO-DEMO-008", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Viral screen", "Country": "Netherlands", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-04-14", "ActualApproval": "2026-04-14" }, { "SubID": "SUB-DEMO-009", "ROID": "RO-DEMO-009", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Viral screen", "Country": "Poland", "Site": "ARDG", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-04-20", "ActualApproval": "2026-04-20" }, { "SubID": "SUB-DEMO-010", "ROID": "RO-DEMO-010", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Viral screen", "Country": "Denmark", "Site": "SCR", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-06-03", "ActualApproval": "2026-06-03" }, { "SubID": "SUB-DEMO-011", "ROID": "RO-DEMO-011", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Viral screen", "Country": "Sweden", "Site": "ADJ", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-08-21", "ActualApproval": "2026-08-21" }, { "SubID": "SUB-DEMO-012", "ROID": "RO-DEMO-012", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Viral screen", "Country": "Belgium", "Site": "ABO", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-09-16", "ActualApproval": "2026-09-16" }, { "SubID": "SUB-DEMO-013", "ROID": "RO-DEMO-013", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Rapid assay", "Country": "France", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-05-06", "ActualApproval": "2026-05-06" }, { "SubID": "SUB-DEMO-014", "ROID": "RO-DEMO-014", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Rapid assay", "Country": "Spain", "Site": "ARDG", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-06-15", "ActualApproval": "2026-06-15" }, { "SubID": "SUB-DEMO-015", "ROID": "RO-DEMO-015", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Rapid assay", "Country": "Ireland", "Site": "SCR", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-08-05", "ActualApproval": "2026-08-05" }, { "SubID": "SUB-DEMO-016", "ROID": "RO-DEMO-016", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Rapid assay", "Country": "Australia", "Site": "ADK", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-08-18", "ActualApproval": null }, { "SubID": "SUB-DEMO-017", "ROID": "RO-DEMO-017", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Sample kit", "Country": "New Zealand", "Site": "ABO", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-04-22", "ActualApproval": null }, { "SubID": "SUB-DEMO-018", "ROID": "RO-DEMO-018", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Sample kit", "Country": "Canada", "Site": "AJG", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-11-04", "ActualApproval": null }, { "SubID": "SUB-DEMO-019", "ROID": "RO-DEMO-019", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Sample kit", "Country": "Canada", "Site": "ARDG", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-11-04", "ActualApproval": null }, { "SubID": "SUB-DEMO-020", "ROID": "RO-DEMO-020", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Sample kit", "Country": "Canada", "Site": "SCR", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2027-11-04", "ActualApproval": null }, { "SubID": "SUB-DEMO-021", "ROID": "RO-DEMO-021", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Test reader", "Country": "Germany", "Site": "ADJ", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-11-13", "ActualApproval": "2026-11-13" }, { "SubID": "SUB-DEMO-022", "ROID": "RO-DEMO-022", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Test reader", "Country": "Italy", "Site": "ADK", "SubStatus": "Planned", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-11-20", "ActualDispatch": null, "LatestSubmission": "2026-12-15", "ActualSubmission": null, "LatestApproval": null, "ActualApproval": null }, { "SubID": "SUB-DEMO-023", "ROID": "RO-DEMO-023", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Control pack", "Country": "Sweden", "Site": "AJG", "SubStatus": "Sent To Health Authority", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2028-04-19", "ActualApproval": null }, { "SubID": "SUB-DEMO-024", "ROID": "RO-DEMO-024", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Buffer kit", "Country": "Sweden", "Site": "ARDG", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-10-29", "ActualApproval": "2026-10-29" }, { "SubID": "SUB-DEMO-001", "ROID": "RO-DEMO-001", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Additional diagnostic assay", "Country": "Ireland", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-03-11", "ActualApproval": "2026-03-11" }, { "SubID": "SUB-DEMO-024", "ROID": "RO-DEMO-024", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Buffer kit", "Country": "Sweden", "Site": "ARDG", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-10-29", "ActualApproval": "2026-10-29" }, { "SubID": "NON-KEY", "ROID": "RO-DEMO-002", "KeySubmission": "Non-Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Ireland", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-03-11", "ActualApproval": "2026-03-11" }, { "SubID": "OTHER-BU", "ROID": "RO-DEMO-002", "KeySubmission": "Key Submissions", "BusinessUnit": "CMI", "DispatchRequired": true, "Product": "Acute panel", "Country": "Ireland", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2026-01-08", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-03-11", "ActualApproval": "2026-03-11" }, { "SubID": "OTHER-YEAR", "ROID": "RO-DEMO-002", "KeySubmission": "Key Submissions", "BusinessUnit": "ID", "DispatchRequired": true, "Product": "Acute panel", "Country": "Ireland", "Site": "ADK", "SubStatus": "Completed", "OriginalDispatch": "2026-01-08", "LatestDispatch": "2026-01-09", "ActualDispatch": "2027-01-01", "LatestSubmission": "2026-02-01", "ActualSubmission": "2026-01-28", "LatestApproval": "2026-03-11", "ActualApproval": "2026-03-11" }];
   var root = document.getElementById("host");
   var state = { query: "", page: 0, selected: null, dispatchFilter: "all", presentation: true, theme: "light" };
   function draw(previousSelected = null) {

@@ -92,33 +92,331 @@ export function selectPage(records,options={}){
  return {matches,baseMatches,summary,asOf,page:index,pages,size:pageSize,rows:matches.slice(index*pageSize,(index+1)*pageSize)};
 }
 
-const executiveSites = new Set(['ABO','ADJ','ADK','AJG','ARDG','SCR']);
 export function siteCode(value){
  const site=clean(value).toUpperCase().replace(/\s+/g,' ');
  return /^(?:ABBOTT DIAGNOSTICS SCARBOROUGH,? INC\.?|SCARBOROUGH|SCR\s*[-–·]\s*SCARBOROUGH)$/.test(site)?'SCR':site;
 }
 
-// The input is the full filtered list of distinct submissions, before pagination.
-export function executiveSummary(records){
- const sites=new Map(),months=new Map();
- let approved=0,awaiting=0;
- for(const record of records){
-  if(record.next==='Approved'){
-   approved++;
-   const month=new Date(record.target).toISOString().slice(0,7);
-   months.set(month,(months.get(month)||0)+1);
-  }else if(record.next==='Approval')awaiting++;
-  const codes=new Set(record.sites.map(siteCode).filter(Boolean));
-  if(codes.size!==1)continue;
-  const [site]=codes;
-  if(!executiveSites.has(site))continue;
-  if(!sites.has(site))sites.set(site,{site,total:0,approved:0});
-  const group=sites.get(site);
-  group.total++;
-  if(record.next==='Approved')group.approved++;
+// Offline country names, ISO codes and aliases from registration-map/geography.json
+// (Natural Earth 1:50m Admin 0 Countries v5.1.1). Keep only named ISO3 markets.
+// Each entry contains ISO3, ISO2, name, numeric ID and optional aliases.
+const marketNames = [
+ ["AFG","AF","Afghanistan","004","Islamic State of Afghanistan"],
+ ["ALA","AX","Åland","248","Åland Islands"],
+ ["ALB","AL","Albania","008","Republic of Albania"],
+ ["DZA","DZ","Algeria","012","People's Democratic Republic of Algeria"],
+ ["ASM","AS","American Samoa","016"],
+ ["AND","AD","Andorra","020","Principality of Andorra"],
+ ["AGO","AO","Angola","024","People's Republic of Angola"],
+ ["AIA","AI","Anguilla","660"],
+ ["ATG","AG","Antigua and Barbuda","028","Antigua and Barb."],
+ ["ARG","AR","Argentina","032","Argentine Republic"],
+ ["ARM","AM","Armenia","051","Republic of Armenia"],
+ ["ABW","AW","Aruba","533"],
+ ["AUS","AU","Australia","036","Commonwealth of Australia"],
+ ["AUT","AT","Austria","040","Republic of Austria"],
+ ["AZE","AZ","Azerbaijan","031","Republic of Azerbaijan"],
+ ["BHR","BH","Bahrain","048","Kingdom of Bahrain"],
+ ["BGD","BD","Bangladesh","050","People's Republic of Bangladesh"],
+ ["BRB","BB","Barbados","052"],
+ ["BLR","BY","Belarus","112","Republic of Belarus"],
+ ["BEL","BE","Belgium","056","Kingdom of Belgium"],
+ ["BLZ","BZ","Belize","084"],
+ ["BEN","BJ","Benin","204","Republic of Benin"],
+ ["BMU","BM","Bermuda","060","The Bermudas or Somers Isles"],
+ ["BTN","BT","Bhutan","064","Kingdom of Bhutan"],
+ ["BOL","BO","Bolivia","068","Plurinational State of Bolivia","Bolivia (Plurinational State of)"],
+ ["BIH","BA","Bosnia and Herzegovina","070","Bosnia and Herz."],
+ ["BWA","BW","Botswana","072","Republic of Botswana"],
+ ["BRA","BR","Brazil","076","Federative Republic of Brazil"],
+ ["IOT","IO","British Indian Ocean Territory","086","Br. Indian Ocean Ter."],
+ ["VGB","VG","British Virgin Islands","092","British Virgin Is."],
+ ["BRN","BN","Brunei","096","Brunei Darussalam","Negara Brunei Darussalam"],
+ ["BGR","BG","Bulgaria","100","Republic of Bulgaria"],
+ ["BFA","BF","Burkina Faso","854"],
+ ["BDI","BI","Burundi","108","Republic of Burundi"],
+ ["KHM","KH","Cambodia","116","Kingdom of Cambodia"],
+ ["CMR","CM","Cameroon","120","Republic of Cameroon"],
+ ["CAN","CA","Canada","124"],
+ ["CPV","CV","Cape Verde","132","Cabo Verde","Republic of Cabo Verde","Cape Verde Islands"],
+ ["CYM","KY","Cayman Islands","136","Cayman Is."],
+ ["CAF","CF","Central African Republic","140","Central African Rep."],
+ ["TCD","TD","Chad","148","Republic of Chad"],
+ ["CHL","CL","Chile","152","Republic of Chile"],
+ ["COL","CO","Colombia","170","Republic of Colombia"],
+ ["COM","KM","Comoros","174","Union of the Comoros"],
+ ["COK","CK","Cook Islands","184","Cook Is.","Cook Islands (the) (NZ)"],
+ ["CRI","CR","Costa Rica","188","Republic of Costa Rica"],
+ ["HRV","HR","Croatia","191","Republic of Croatia"],
+ ["CUB","CU","Cuba","192","Republic of Cuba"],
+ ["CUW","CW","Curaçao","531"],
+ ["CYP","CY","Cyprus","196","Republic of Cyprus"],
+ ["CZE","CZ","Czech Republic","203","Czechia","Česko","Czechia/Czech Republic"],
+ ["COD","CD","Democratic Republic of the Congo","180","Dem. Rep. Congo","Congo, Democratic Republic of the","Congo (the Democratic Republic of the)","Congo (Democratic Republic of the)","Congo (the Democratic Republic of the)/Democratic Republic of the Congo","Congo (the Democratic Republic of the)/Democratic Republic of Congo"],
+ ["DNK","DK","Denmark","208","Kingdom of Denmark"],
+ ["DJI","DJ","Djibouti","262","Republic of Djibouti"],
+ ["DMA","DM","Dominica","212","Commonwealth of Dominica"],
+ ["DOM","DO","Dominican Republic","214","Dominican Rep.","Dominican Republic (the)"],
+ ["TLS","TL","East Timor","626","Timor-Leste","Democratic Republic of Timor-Leste"],
+ ["ECU","EC","Ecuador","218","Republic of Ecuador"],
+ ["EGY","EG","Egypt","818","Arab Republic of Egypt"],
+ ["SLV","SV","El Salvador","222","Republic of El Salvador"],
+ ["GNQ","GQ","Equatorial Guinea","226","Eq. Guinea","Republic of Equatorial Guinea"],
+ ["ERI","ER","Eritrea","232","State of Eritrea"],
+ ["EST","EE","Estonia","233","Republic of Estonia"],
+ ["SWZ","SZ","Eswatini","748","Kingdom of eSwatini","Swaziland"],
+ ["ETH","ET","Ethiopia","231","Federal Democratic Republic of Ethiopia"],
+ ["FLK","FK","Falkland Islands","238","Falkland Is.","Falkland Islands / Malvinas","Falkland Islands (Islas Malvinas)","Islas Malvinas"],
+ ["FRO","FO","Faroe Islands","234","Faeroe Is.","Faeroe Islands","Føroyar Is. (Faeroe Is.)"],
+ ["FSM","FM","Federated States of Micronesia","583","Micronesia","Micronesia, Federated States of"],
+ ["FJI","FJ","Fiji","242","Republic of Fiji"],
+ ["FIN","FI","Finland","246","Republic of Finland"],
+ ["FRA","FR","France","250","French Republic"],
+ ["PYF","PF","French Polynesia","258","Fr. Polynesia"],
+ ["ATF","TF","French Southern and Antarctic Lands","260","Fr. S. Antarctic Lands","Territory of the French Southern and Antarctic Lands"],
+ ["GAB","GA","Gabon","266","Gabonese Republic"],
+ ["GEO","GE","Georgia","268"],
+ ["DEU","DE","Germany","276","Federal Republic of Germany"],
+ ["GHA","GH","Ghana","288","Republic of Ghana"],
+ ["GRC","GR","Greece","300","Hellenic Republic"],
+ ["GRL","GL","Greenland","304"],
+ ["GRD","GD","Grenada","308"],
+ ["GUM","GU","Guam","316","Territory of Guam"],
+ ["GTM","GT","Guatemala","320","Republic of Guatemala"],
+ ["GGY","GG","Guernsey","831","Bailiwick of Guernsey"],
+ ["GIN","GN","Guinea","324","Republic of Guinea"],
+ ["GNB","GW","Guinea-Bissau","624","Republic of Guinea-Bissau"],
+ ["GUY","GY","Guyana","328","Co-operative Republic of Guyana"],
+ ["HTI","HT","Haiti","332","Republic of Haiti"],
+ ["HMD","HM","Heard Island and McDonald Islands","334","Heard I. and McDonald Is.","Heard I. and McDonald Islands","Territory of Heard Island and McDonald Islands"],
+ ["HND","HN","Honduras","340","Republic of Honduras"],
+ ["HKG","HK","Hong Kong","344","Hong Kong S.A.R.","Hong Kong Special Administrative Region, PRC"],
+ ["HUN","HU","Hungary","348","Republic of Hungary"],
+ ["ISL","IS","Iceland","352","Republic of Iceland"],
+ ["IND","IN","India","356","Republic of India"],
+ ["IDN","ID","Indonesia","360","Republic of Indonesia"],
+ ["IRN","IR","Iran","364","Islamic Republic of Iran","Iran (Islamic Republic of)"],
+ ["IRQ","IQ","Iraq","368","Republic of Iraq"],
+ ["IRL","IE","Ireland","372"],
+ ["IMN","IM","Isle of Man","833"],
+ ["ISR","IL","Israel","376","State of Israel"],
+ ["ITA","IT","Italy","380","Italian Republic"],
+ ["CIV","CI","Ivory Coast","384","Côte d'Ivoire","Republic of Ivory Coast","Cote D'ivoire"],
+ ["JAM","JM","Jamaica","388"],
+ ["JPN","JP","Japan","392"],
+ ["JEY","JE","Jersey","832","Bailiwick of Jersey"],
+ ["JOR","JO","Jordan","400","Hashemite Kingdom of Jordan"],
+ ["KAZ","KZ","Kazakhstan","398","Republic of Kazakhstan"],
+ ["KEN","KE","Kenya","404","Republic of Kenya"],
+ ["KIR","KI","Kiribati","296","Republic of Kiribati"],
+ ["KWT","KW","Kuwait","414","State of Kuwait"],
+ ["KGZ","KG","Kyrgyzstan","417","Kyrgyz Republic"],
+ ["LAO","LA","Laos","418","Lao PDR","Lao People's Democratic Republic","Lao People's Democratic Republic (the)/Laos","Lao People’s Democratic Republic (the)/Laos"],
+ ["LVA","LV","Latvia","428","Republic of Latvia"],
+ ["LBN","LB","Lebanon","422","Lebanese Republic"],
+ ["LSO","LS","Lesotho","426","Kingdom of Lesotho"],
+ ["LBR","LR","Liberia","430","Republic of Liberia"],
+ ["LBY","LY","Libya","434"],
+ ["LIE","LI","Liechtenstein","438","Principality of Liechtenstein"],
+ ["LTU","LT","Lithuania","440","Republic of Lithuania"],
+ ["LUX","LU","Luxembourg","442","Grand Duchy of Luxembourg"],
+ ["MAC","MO","Macau","446","Macao","Macao S.A.R","Macao Special Administrative Region, PRC"],
+ ["MDG","MG","Madagascar","450","Republic of Madagascar"],
+ ["MWI","MW","Malawi","454","Republic of Malawi"],
+ ["MYS","MY","Malaysia","458"],
+ ["MDV","MV","Maldives","462","Republic of Maldives"],
+ ["MLI","ML","Mali","466","Republic of Mali"],
+ ["MLT","MT","Malta","470","Republic of Malta"],
+ ["MHL","MH","Marshall Islands","584","Marshall Is.","Republic of the Marshall Islands"],
+ ["MRT","MR","Mauritania","478","Islamic Republic of Mauritania"],
+ ["MUS","MU","Mauritius","480","Republic of Mauritius"],
+ ["MEX","MX","Mexico","484","United Mexican States"],
+ ["MDA","MD","Moldova","498","Republic of Moldova"],
+ ["MCO","MC","Monaco","492","Principality of Monaco"],
+ ["MNG","MN","Mongolia","496"],
+ ["MNE","ME","Montenegro","499"],
+ ["MSR","MS","Montserrat","500"],
+ ["MAR","MA","Morocco","504","Kingdom of Morocco"],
+ ["MOZ","MZ","Mozambique","508","Republic of Mozambique"],
+ ["MMR","MM","Myanmar","104","Republic of the Union of Myanmar","Burma","Myanmar/Burma"],
+ ["NAM","NA","Namibia","516","Republic of Namibia"],
+ ["NRU","NR","Nauru","520","Republic of Nauru"],
+ ["NPL","NP","Nepal","524"],
+ ["NLD","NL","Netherlands","528","Kingdom of the Netherlands"],
+ ["NCL","NC","New Caledonia","540"],
+ ["NZL","NZ","New Zealand","554"],
+ ["NIC","NI","Nicaragua","558","Republic of Nicaragua"],
+ ["NER","NE","Niger","562","Republic of Niger"],
+ ["NGA","NG","Nigeria","566","Federal Republic of Nigeria"],
+ ["NIU","NU","Niue","570"],
+ ["NFK","NF","Norfolk Island","574","Territory of Norfolk Island"],
+ ["PRK","KP","North Korea","408","Dem. Rep. Korea","Democratic People's Republic of Korea","Korea, North"],
+ ["MKD","MK","North Macedonia","807","Republic of North Macedonia","Macedonia"],
+ ["MNP","MP","Northern Mariana Islands","580","N. Mariana Is.","Commonwealth of the Northern Mariana Islands","Northern Mariana Islands (the)"],
+ ["NOR","NO","Norway","578","Kingdom of Norway"],
+ ["OMN","OM","Oman","512","Sultanate of Oman"],
+ ["PAK","PK","Pakistan","586","Islamic Republic of Pakistan"],
+ ["PLW","PW","Palau","585","Republic of Palau"],
+ ["PSE","PS","Palestine","275","West Bank and Gaza"],
+ ["PAN","PA","Panama","591","Republic of Panama"],
+ ["PNG","PG","Papua New Guinea","598","Independent State of Papua New Guinea"],
+ ["PRY","PY","Paraguay","600","Republic of Paraguay"],
+ ["CHN","CN","People's Republic of China","156","China"],
+ ["PER","PE","Peru","604","Republic of Peru"],
+ ["PHL","PH","Philippines","608","Republic of the Philippines","Philippines (the)"],
+ ["PCN","PN","Pitcairn Islands","612","Pitcairn Is.","Pitcairn, Henderson, Ducie and Oeno Islands"],
+ ["POL","PL","Poland","616","Republic of Poland"],
+ ["PRT","PT","Portugal","620","Portuguese Republic"],
+ ["PRI","PR","Puerto Rico","630","Commonwealth of Puerto Rico"],
+ ["QAT","QA","Qatar","634","State of Qatar"],
+ ["COG","CG","Republic of the Congo","178","Congo, Republic of the"],
+ ["ROU","RO","Romania","642"],
+ ["RUS","RU","Russia","643","Russian Federation","Russian Federation (the)/Russia"],
+ ["RWA","RW","Rwanda","646","Republic of Rwanda"],
+ ["BLM","BL","Saint Barthélemy","652","St-Barthélemy"],
+ ["SHN","SH","Saint Helena","654","Saint Helena, Ascension, and Tristan da Cunha"],
+ ["KNA","KN","Saint Kitts and Nevis","659","St. Kitts and Nevis","Federation of Saint Kitts and Nevis"],
+ ["LCA","LC","Saint Lucia","662"],
+ ["MAF","MF","Saint Martin","663","St-Martin","Saint-Martin (French part)"],
+ ["SPM","PM","Saint Pierre and Miquelon","666","St. Pierre and Miquelon"],
+ ["VCT","VC","Saint Vincent and the Grenadines","670","St. Vin. and Gren."],
+ ["WSM","WS","Samoa","882","Independent State of Samoa"],
+ ["SMR","SM","San Marino","674","Republic of San Marino"],
+ ["STP","ST","São Tomé and Príncipe","678","Democratic Republic of São Tomé and Principe"],
+ ["SAU","SA","Saudi Arabia","682","Kingdom of Saudi Arabia"],
+ ["SEN","SN","Senegal","686","Republic of Senegal"],
+ ["SRB","RS","Serbia","688","Republic of Serbia"],
+ ["SYC","SC","Seychelles","690","Republic of Seychelles"],
+ ["SLE","SL","Sierra Leone","694","Republic of Sierra Leone"],
+ ["SGP","SG","Singapore","702","Republic of Singapore"],
+ ["SXM","SX","Sint Maarten","534","Sint Maarten (Dutch part)"],
+ ["SVK","SK","Slovakia","703","Slovak Republic"],
+ ["SVN","SI","Slovenia","705","Republic of Slovenia"],
+ ["SLB","SB","Solomon Islands","090","Solomon Is."],
+ ["SOM","SO","Somalia","706","Federal Republic of Somalia"],
+ ["ZAF","ZA","South Africa","710","Republic of South Africa"],
+ ["SGS","GS","South Georgia and the South Sandwich Islands","239","S. Geo. and the Is.","South Georgia and the Islands"],
+ ["KOR","KR","South Korea","410","Republic of Korea","Korea, South","Korea (the Republic of)","Korea (Republic of)","Korea (the Republic of)/South Korea"],
+ ["SSD","SS","South Sudan","728","S. Sudan","Republic of South Sudan"],
+ ["ESP","ES","Spain","724","Kingdom of Spain"],
+ ["LKA","LK","Sri Lanka","144","Democratic Socialist Republic of Sri Lanka"],
+ ["SDN","SD","Sudan","729","Republic of the Sudan"],
+ ["SUR","SR","Suriname","740","Republic of Suriname"],
+ ["SWE","SE","Sweden","752","Kingdom of Sweden"],
+ ["CHE","CH","Switzerland","756","Swiss Confederation"],
+ ["SYR","SY","Syria","760","Syrian Arab Republic"],
+ ["TWN","TW","Taiwan","158"],
+ ["TJK","TJ","Tajikistan","762","Republic of Tajikistan"],
+ ["TZA","TZ","Tanzania","834","United Republic of Tanzania","Tanzania, the United Republic of"],
+ ["THA","TH","Thailand","764","Kingdom of Thailand"],
+ ["BHS","BS","The Bahamas","044","Bahamas","Commonwealth of the Bahamas","Bahamas, The"],
+ ["GMB","GM","The Gambia","270","Gambia","Republic of the Gambia","Gambia, The"],
+ ["TGO","TG","Togo","768","Togolese Republic"],
+ ["TON","TO","Tonga","776","Kingdom of Tonga"],
+ ["TTO","TT","Trinidad and Tobago","780","Republic of Trinidad and Tobago"],
+ ["TUN","TN","Tunisia","788","Republic of Tunisia"],
+ ["TUR","TR","Turkey","792","Republic of Turkey"],
+ ["TKM","TM","Turkmenistan","795"],
+ ["TCA","TC","Turks and Caicos Islands","796","Turks and Caicos Is."],
+ ["TUV","TV","Tuvalu","798"],
+ ["UGA","UG","Uganda","800","Republic of Uganda"],
+ ["UKR","UA","Ukraine","804"],
+ ["ARE","AE","United Arab Emirates","784","United Arab Emirates (the)"],
+ ["GBR","GB","United Kingdom","826","United Kingdom of Great Britain and Northern Ireland"],
+ ["USA","US","United States of America","840","United States"],
+ ["VIR","VI","United States Virgin Islands","850","U.S. Virgin Is.","Virgin Islands of the United States"],
+ ["URY","UY","Uruguay","858","Oriental Republic of Uruguay"],
+ ["UZB","UZ","Uzbekistan","860","Republic of Uzbekistan"],
+ ["VUT","VU","Vanuatu","548","Republic of Vanuatu"],
+ ["VAT","VA","Vatican City","336","Vatican","State of the Vatican City","Holy See (Vatican City)","Holy See"],
+ ["VEN","VE","Venezuela","862","Bolivarian Republic of Venezuela"],
+ ["VNM","VN","Vietnam","704","Socialist Republic of Vietnam"],
+ ["WLF","WF","Wallis and Futuna","876","Wallis and Futuna Is.","Wallis and Futuna Islands"],
+ ["ESH","EH","Western Sahara","732","W. Sahara","Sahrawi Arab Democratic Republic"],
+ ["YEM","YE","Yemen","887","Republic of Yemen"],
+ ["ZMB","ZM","Zambia","894","Republic of Zambia"],
+ ["ZWE","ZW","Zimbabwe","716","Republic of Zimbabwe"]
+];
+const marketKey = value => {
+ const key=clean(value).normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
+ return /^\d{1,3}$/.test(key)?key.padStart(3,'0'):key;
+};
+const marketIndex=new Map();
+for(const [code,short,name,number,...aliases] of marketNames){
+ for(const value of [code,short,name,number,...aliases]){
+  const key=marketKey(value);
+  if(!key)continue;
+  // Withhold ambiguous mappings rather than assigning the last matching market.
+  if(!marketIndex.has(key))marketIndex.set(key,{code,name});
+  else if(marketIndex.get(key)?.code!==code)marketIndex.set(key,null);
  }
- const peak=Math.max(0,...months.values());
- const peakMonths=[...months.keys()].filter(key=>months.get(key)===peak).sort();
- return {total:records.length,approved,awaiting,peak,peakMonths,
-  sites:[...sites.values()].sort((a,b)=>b.total-a.total||a.site.localeCompare(b.site))};
+}
+for(const [code,...labels] of [
+ ['EU','European Union','European Union (EU - Multicountry)','EU Multicountry'],
+ ['WHO','WHO (Multi-country)']
+]){
+ for(const name of [code,...labels])marketIndex.set(marketKey(name),{code,name:labels[0],group:true});
+}
+function tileMarket(record,markets){
+ const unique=new Map();
+ for(const raw of record.countries){
+  const key=marketKey(raw);
+  if(!key||/^(?:not recorded|not provided|unknown|n\/a|unassigned|[-–—])$/.test(key))continue;
+  const entry=marketIndex.get(key);
+  if(entry&&!entry.group)markets.add(entry.code);
+  unique.set(entry?.code||'raw:'+key,entry||{code:'?',name:raw});
+ }
+ if(!unique.size)return {code:'—',market:'Not recorded'};
+ const entries=[...unique.values()];
+ return {
+  code:entries.length===1?entries[0].code:'+'+entries.length,
+  market:entries.map(entry=>entry.name).join(', ')
+ };
+}
+
+// Use the same first product as Cards. collect() sorts the distinct source labels
+// before choosing any display group. Its full original lists remain in Details.
+function executiveProduct(record){
+ const product=clean(record.products[0]).replace(/\s+/g,' ');
+ if(!product)return 'Product not recorded';
+ if(/^Determine\b/i.test(product))return 'Determine';
+ if(/^Clearview\s+PBP2a\b/i.test(product))return 'Clearview PBP2a';
+ if(/^Bioline\b/i.test(product))return 'Bioline';
+ if(/^CheckNOW\b/i.test(product))return 'CheckNOW';
+ if(/^Antenatal Care\b/i.test(product))return 'Antenatal Care';
+ if(/^Chase Buffer\b/i.test(product))return 'Chase Buffer';
+ if(/^ABON rapid tests?\b/i.test(product)||
+    (/\bABON\b/i.test(product)&&/\b(?:rapid test|antigen detection test|tri[- ]line)\b/i.test(product)))return 'ABON rapid tests';
+ return product;
+}
+
+const tileOrder={approved:0,plan:1,later:2,early:3,review:4};
+// selectPage().matches is the entire filtered cohort, already distinct by ID.
+export function executiveSummary(records){
+ const groups=new Map(),markets=new Set();
+ const result={total:records.length,marketCount:0,groups:[],approved:0,planned:0,later:0,early:0,review:0,quarters:[0,0,0,0]};
+ for(const record of records){
+  const label=executiveProduct(record),key=label.toLowerCase();
+  if(!groups.has(key))groups.set(key,{label,tiles:[]});
+  const date=Number.isFinite(record.target)?new Date(record.target):null;
+  const year=date?date.getUTCFullYear():null;
+  const quarter=date?Math.floor(date.getUTCMonth()/3)+1:null;
+  let kind='review';
+  if(record.next==='Approved'&&date)kind='approved';
+  else if(record.next==='Approval'&&date)kind=year===2027?'plan':'later';
+  else if(record.next==='Submission'||record.next==='Dispatch')kind='early';
+  if(kind==='plan'){
+   result.planned++;
+   result.quarters[quarter-1]++;
+  }else result[kind]++;
+  groups.get(key).tiles.push({record,...tileMarket(record,markets),kind,year,quarter});
+ }
+ result.marketCount=markets.size;
+ const approvedCount=group=>group.tiles.filter(t=>t.kind==='approved').length;
+ result.groups=[...groups.values()].sort((a,b)=>b.tiles.length-a.tiles.length||approvedCount(b)-approvedCount(a)||a.label.localeCompare(b.label,'en'));
+ for(const group of result.groups){
+  group.tiles.sort((a,b)=>tileOrder[a.kind]-tileOrder[b.kind]||
+   (a.record.target??Infinity)-(b.record.target??Infinity)||a.record.id.localeCompare(b.record.id,'en'));
+ }
+ return result;
 }

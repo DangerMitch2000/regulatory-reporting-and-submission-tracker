@@ -28,6 +28,7 @@ export class Visual implements powerbi.extensibility.visual.IVisual {
     const selectionStart = isSearch ? active.selectionStart : null;
     const selectionEnd = isSearch ? active.selectionEnd : null;
     const scrollTop = this.root.scrollTop;
+    const tilesScroll = this.root.querySelector<HTMLElement>('.exec-rows')?.scrollTop;
     const detailScroll = this.root.querySelector<HTMLElement>('.detailPanel')?.scrollTop;
     const view = render(this.root, this.rows, {
       missing: this.missing, notice: this.notice, dispatchMapped: this.dispatchMapped,
@@ -40,6 +41,8 @@ export class Visual implements powerbi.extensibility.visual.IVisual {
     });
     if (view) this.state.page = view.page;
     this.root.scrollTop = this.state.presentation && this.state.executive !== false ? 0 : scrollTop;
+    const tiles = this.root.querySelector<HTMLElement>('.exec-rows');
+    if (tiles && tilesScroll !== undefined) tiles.scrollTop = tilesScroll;
     if (this.state.selected) {
       const panel = this.root.querySelector<HTMLElement>('.detailPanel');
       if (panel && detailScroll !== undefined && (!previousSelected || previousSelected === this.state.selected)) panel.scrollTop = detailScroll;
@@ -55,6 +58,7 @@ export class Visual implements powerbi.extensibility.visual.IVisual {
     }
     if (target) {
       target.focus({preventScroll: true});
+      if (tiles && previousSelected) target.scrollIntoView({block: 'nearest'});
       if (isSearch && target instanceof HTMLInputElement && selectionStart !== null) {
         target.setSelectionRange(selectionStart, selectionEnd ?? selectionStart);
       }

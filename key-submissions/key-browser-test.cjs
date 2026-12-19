@@ -1,6 +1,7 @@
 /* One interaction suite for source Visual and the actual packaged runtime. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {dependency}=require('./key-test-tools.cjs');
+const {executiveFixtures}=require('./key-demo.cjs');
 const artifacts=path.join(__dirname,'key-submissions','verify');
 function installHarness(roles){
  const box=document.getElementById('host');let visual;
@@ -22,26 +23,6 @@ function fixtures(){const base={KeySubmission:'Key Submission',BusinessUnit:'ID'
  {...base,SubID:'KEY-NODATE',Product:'Date needed product',ActualDispatch:'2026-11-12',LatestSubmission:null,Site:'AJG'},
  {...base,SubID:'KEY-REVIEW',Product:'Review date evidence',ActualDispatch:'2026-10-01',ActualSubmission:'bad date',ActualApproval:'2026-12-01',Site:'AJG'},
  {...base,SubID:'EXCLUDED-NONKEY',KeySubmission:'Non-Key Submission'}, {...base,SubID:'EXCLUDED-BU',BusinessUnit:'CMI'}, {...base,SubID:'EXCLUDED-YEAR',ActualDispatch:'2027-01-01'}, {...base,SubID:'EXCLUDED-INVALID',LatestDispatch:'invalid'}, {...base,SubID:'',LatestDispatch:'2026-01-01'}];}
-function executiveFixtures(){
- const sites=[['ADK',7,4],['Abbott Diagnostics Scarborough, Inc.',5,3],['ADJ',4,2],['ABO',3,2],['AJG',3,1],['ARDG',2,1]];
- const countries=['Mexico','Portugal','Ireland','Kenya','Germany','Thailand','Japan','France','Brazil','Spain','Canada','India'];
- const products=['Rapid diagnostic assay','Laboratory test panel','Molecular diagnostic kit','Portable diagnostic reader'];
- const rows=[];
- for(const [Site,count,approved] of sites)for(let i=0;i<count;i++){
-  const index=rows.length,number=String(index+1).padStart(3,'0'),done=i<approved;
-  const month=String(3+(index%8)).padStart(2,'0');
-  const dispatched=index!==23,submitted=index!==21&&dispatched;
-  rows.push({
-   KeySubmission:'Key Submission',BusinessUnit:'ID',DispatchRequired:true,Site,
-   SubID:'DEMO-SUB-'+number,ROID:'DEMO-RO-'+number,Product:products[index%products.length],
-   Country:countries[index%countries.length],SubStatus:done?'Completed':submitted?'Sent To Health Authority':dispatched?'In Progress':'Planned',
-   OriginalDispatch:'2026-01-05',LatestDispatch:dispatched?'2026-01-09':'2026-12-15',ActualDispatch:dispatched?'2026-01-08':null,
-   LatestSubmission:submitted?'2026-02-01':'2026-12-22',ActualSubmission:submitted?'2026-01-28':null,
-   LatestApproval:done?'2026-11-18':'2027-02-01',ActualApproval:done?'2026-'+month+'-12':null
-  });
- }
- return [...rows,{...rows[0],Product:'Alternate product name'},{...rows.at(-1)}];
-}
 async function runSuite(page,url,{packaged=false}={}){
  const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:'))external.push(r.url());});await page.clock.setFixedTime(new Date('2026-12-03T12:00:00Z'));await page.goto(url);
  const root=page.locator('#host'),records=root.locator('.record'),toggle=root.getByTestId('presentation-toggle');
@@ -60,25 +41,41 @@ async function runSuite(page,url,{packaged=false}={}){
  const screenshot=async name=>root.screenshot({path:path.join(artifacts,(packaged?'key-package-':'key-')+name+'.png')});
  async function checkLayout(label){const b=await root.evaluate(box=>{const r=box.querySelector('.keyView'),t=box.querySelector('.tableWrap'),table=t?.querySelector('table');return {width:r.clientWidth,scrollWidth:r.scrollWidth,wrapWidth:t?.clientWidth,tableWidth:table?.getBoundingClientRect().width};});assert(b.scrollWidth<=b.width+2,label+' root overflow '+JSON.stringify(b));if(b.tableWidth)assert(b.tableWidth<=b.wrapWidth+2,label+' table overflow '+JSON.stringify(b));}
  async function checkGrid(label){const layout=await root.evaluate(box=>{const r=box.querySelector('.keyView').getBoundingClientRect(),f=box.querySelector('footer').getBoundingClientRect();return {root:{x:r.x,y:r.y,right:r.right,bottom:r.bottom},footerTop:f.top,cards:[...box.querySelectorAll('.key-card')].map(n=>{const b=n.getBoundingClientRect();return {id:n.dataset.recordId,x:b.x,y:b.y,right:b.right,bottom:b.bottom,children:[...n.querySelectorAll('.product-cell,.record,.country,.milestone')].map(c=>{const z=c.getBoundingClientRect();return {class:c.className,x:z.x,y:z.y,right:z.right,bottom:z.bottom};}),font:parseFloat(getComputedStyle(n.querySelector('.record')).fontSize)};})};});for(const card of layout.cards){assert(card.x>=layout.root.x&&card.right<=layout.root.right+1,label+' card exceeds width '+card.id);assert(card.y>=layout.root.y&&card.bottom<=layout.footerTop+1,label+' card extends past page '+card.id);assert(card.font>=14,label+' preserves readable product size');for(const c of card.children){assert(c.x>=card.x-1&&c.right<=card.right+1&&c.y>=card.y-1&&c.bottom<=card.bottom+1,label+' content clipped in '+card.id+': '+JSON.stringify(c));}}for(let a=0;a<layout.cards.length;a++)for(let b=a+1;b<layout.cards.length;b++){const x=layout.cards[a],y=layout.cards[b];assert(x.right<=y.x+1||y.right<=x.x+1||x.bottom<=y.y+1||y.bottom<=x.y+1,label+' cards overlap '+x.id+'/'+y.id);}}
- const executive=root.locator('.keyView.is-executive'),panelRows=executive.locator('.exec-site-row');
+ const executive=root.locator('.keyView.is-executive'),panelRows=executive.locator('.exec-group'),tiles=executive.locator('button.exec-tile');
  const panelData=executiveFixtures(),showExecutive=root.getByTestId('executive-toggle');
+ const tileIds=()=>tiles.evaluateAll(nodes=>nodes.map(el=>el.dataset.recordId).sort());
+ const tile=id=>executive.locator('button.exec-tile[data-record-id="'+id+'"]');
+ const sampleIds=Array.from({length:24},(_,i)=>'SUB-DEMO-'+String(i+1).padStart(3,'0'));
  async function checkPanel(width,height,theme){
   const label=width+'×'+height+' '+theme;
   assert.equal(await executive.getAttribute('data-theme'),theme,label);
   assert.equal(await executive.getByTestId('exec-total').innerText(),'24',label+' distinct key submissions');
   assert.equal(await executive.getByTestId('exec-approved').innerText(),'13',label+' approved submissions');
-  assert.equal(await panelRows.count(),6,label);
-  const labels=(await panelRows.allInnerTexts()).join(' ');
-  for(const name of ['ABO','ADJ','ADK','AJG','ARDG','SCR'])assert.ok(labels.includes(name),label+' missing '+name);
-  assert.doesNotMatch(await executive.innerText(),/Scarborough|overdue|days late|due in 30 days/i);
-  assert.match(await executive.innerText(),/54%/);
-  const facts=await executive.locator('.exec-facts').innerText();
-  assert.match(facts,/9\s*Awaiting\s+approval/i);
-  assert.match(facts,/3\s*Peak approvals\s*Mar & Apr/i);
-  assert.ok(await executive.getByTestId('exec-approved').evaluate(n=>parseFloat(getComputedStyle(n).fontSize))>=60);
+  assert.equal(await executive.getByTestId('exec-planned').innerText(),'8',label+' 2027 targets');
+  assert.deepEqual(await tileIds(),sampleIds,label+' one tile per distinct submission, including repeated markets');
+  const groupSizes=await panelRows.evaluateAll(nodes=>nodes.map(n=>n.querySelectorAll('button.exec-tile').length).sort((a,b)=>b-a));
+  assert.deepEqual(groupSizes,[7,5,4,4,2,1,1],label+' seven product groups');
+  assert.equal(await tile('SUB-DEMO-001').innerText(),'IRL');
+  assert.equal(await tile('SUB-DEMO-002').innerText(),'IRL');
+  for(const [kind,count] of Object.entries({approved:13,plan:8,later:1,early:2,review:0})){
+   assert.equal(await executive.locator('button.exec-tile[data-kind="'+kind+'"]').count(),count,label+' '+kind);
+  }
+  const text=await executive.innerText();
+  assert.match(text,/14\s*markets/i);
+  for(const year of ['2026','2027','2028'])assert.ok(text.includes(year),label+' missing year '+year);
+  assert.doesNotMatch(text,/Scarborough|overdue|days late|due in 30 days|54%/i);
+  const quarters=await executive.locator('.exec-facts .exec-quarter').allInnerTexts();
+  assert.deepEqual(quarters.map(q=>q.replace(/\s/g,'')),['Q13','Q21','Q31','Q43'],label+' targets by quarter');
   assert.equal(await executive.locator('.exec-facts').isVisible(),true,label+' live highlights');
   assert.equal(await executive.locator('input,select,.record,.checks,.page-button').count(),0,label+' excludes operational controls');
-  const overflow=await executive.evaluate(view=>[view,...view.querySelectorAll('.exec-site-row,.exec-facts')].filter(el=>el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
+  const overflow=await executive.evaluate(view=>{
+   const frame=view.getBoundingClientRect();
+   return [view,...view.querySelectorAll('.exec-group,.exec-tile,.exec-facts')].filter(el=>{
+    const b=el.getBoundingClientRect();
+    return b.width<=0||b.height<=0||b.left<frame.left-1||b.top<frame.top-1||b.right>frame.right+1||b.bottom>frame.bottom+1||
+      el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1;
+   }).map(el=>[el.className,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]);
+  });
   assert.deepEqual(overflow,[],label+' panel fits without scrolling');
  }
  await openExecutive(panelData);
@@ -89,6 +86,16 @@ async function runSuite(page,url,{packaged=false}={}){
   if(width===600){
    await page.mouse.move(1100,900);
    await screenshot('executive-panel');
+   for(const id of ['SUB-DEMO-001','SUB-DEMO-002','SUB-DEMO-023']){
+    await tile(id).click();
+    const detail=await root.getByRole('dialog',{name:'Submission details'}).innerText();
+    assert.ok(detail.includes(id),'Tile opens the correct submission');
+    if(id==='SUB-DEMO-001')assert.match(detail,/Additional diagnostic assay/);
+    if(id==='SUB-DEMO-023')assert.match(detail,/19 Apr 2028/);
+    await page.keyboard.press('Escape');
+    assert.equal(await root.getByRole('dialog').count(),0);
+    assert.equal(await tile(id).evaluate(n=>n===document.activeElement),true,'Escape restores tile focus');
+   }
   }
  }
  await root.getByTestId('cards-toggle').click();
@@ -106,13 +113,21 @@ async function runSuite(page,url,{packaged=false}={}){
  await showExecutive.click();
  assert.equal(await executive.getByTestId('exec-total').innerText(),'7','Executive follows the selected site');
  assert.equal(await executive.getByTestId('exec-approved').innerText(),'4','Site approvals count each submission once');
- assert.equal(await panelRows.count(),1,'Only sites with matching submissions appear');
- assert.match(await panelRows.innerText(),/ADK/);
+ assert.equal(await executive.getByTestId('exec-planned').innerText(),'2');
+ assert.equal(await panelRows.count(),4,'One selected site spans four product groups');
+ assert.deepEqual(await tileIds(),[1,2,4,8,13,16,22].map(i=>sampleIds[i-1]));
+ await explore();
+ await root.getByRole('combobox',{name:'Country',exact:true}).selectOption('Ireland');
+ await showExecutive.click();
+ assert.deepEqual(await tileIds(),sampleIds.slice(0,2),'Two different IDs with matching market, product, site and date both remain visible');
+ assert.equal(await executive.getByTestId('exec-total').innerText(),'2');
+ assert.equal(await executive.getByTestId('exec-approved').innerText(),'2');
  await openExecutive([],{width:470,height:520});
  assert.match(await executive.innerText(),/No key submissions/);
  await openExecutive();
  assert.equal(await executive.getByTestId('exec-total').innerText(),'6','Executive counts all matching distinct IDs');
  assert.equal(await executive.getByTestId('exec-approved').innerText(),'1','Invalid actual evidence cannot masquerade as approval in Executive');
+ assert.equal(await tile('KEY-REVIEW').getAttribute('data-kind'),'review');
  await reset();assert.equal(await toggle.innerText(),'Explore');assert.equal(await root.getByRole('searchbox').count(),0,'Presentation hides input controls');assert.equal(await root.locator('.checks:visible').count(),0,'Presentation hides diagnostics');assert.equal(await root.locator('.keyView').getAttribute('data-theme'),'light');assert.match(await root.locator('.scope').innerText(),/2026/);assert.match(await root.innerText(),/02 Dec 2026/,'Reference date is yesterday');
  assert.equal(await summary('total'),6);assert.equal(await summary('overdue'),1);assert.equal(await summary('due30'),2);assert.equal(await summary('approved'),1,'Invalid actual evidence cannot masquerade as approval');assert.equal(await records.count(),6);assert.doesNotMatch((await rowIds()).join(' '),/EXCLUDED-/);await checkLayout('Full slide');await screenshot('presentation-sample');
  await explore();assert.equal(await root.locator('.tableWrap th').count(),6,'Wide Explore view shows all milestone columns');for(const name of ['Site','Country','Stage','Attention','Sort by','Dispatch required','Theme'])assert.equal(await root.getByRole('combobox',{name,exact:true}).isVisible(),true,name+' control');assert.equal(await root.getByRole('searchbox',{name:'Search key submissions'}).isVisible(),true);
@@ -128,7 +143,7 @@ async function runSuite(page,url,{packaged=false}={}){
  await explore();assert.equal(await root.locator('.tableWrap th').count(),3,'Compact Explore table has three columns');await root.getByRole('searchbox').fill('PAGE-049');assert.equal(await records.count(),1);assert.equal((await snapshot()).state.page,0);await root.getByRole('searchbox').fill('');await root.getByRole('combobox',{name:'Theme',exact:true}).selectOption('dark');await send(many,{width:500,height:650});assert.equal(await root.locator('.keyView').getAttribute('data-theme'),'dark');assert.equal(await toggle.innerText(),'Presentation');
  const alternative={...fixtures()[0],SubID:'NO-DISPATCH',DispatchRequired:false,OriginalDispatch:null,LatestDispatch:null,LatestSubmission:'2026-12-12'};await reset([alternative]);assert.equal(await summary('total'),1);await explore();await root.getByRole('combobox',{name:'Dispatch required',exact:true}).selectOption('false');await root.locator('.record').click();assert.match(await root.getByRole('dialog').innerText(),/alternative year reference|dispatch not required/i);await screenshot('dispatch-details');await page.keyboard.press('Escape');await send([alternative],{omit:['DispatchRequired']});assert.equal(await records.count(),0);await root.getByRole('combobox',{name:'Dispatch required',exact:true}).selectOption('unmapped');assert.equal(await records.count(),0);
  await reset(fixtures(),{omit:['KeySubmission']});assert.match(await root.locator('.notice').innerText(),/KeySubmission/);assert.equal(await records.count(),0);await reset([]);assert.equal(await summary('total'),0);assert.equal(await records.count(),0);assert.equal(await root.getByRole('button',{name:'Next ›',exact:true}).isDisabled(),true);await reset(fixtures(),{segment:true});const partial=await snapshot();assert.match(partial.text,/partial|limited/i);assert.equal(partial.requests.length,1);assert.equal(partial.requests[0].aggregate,true);assert.match(partial.requests[0].text,/KEY-D|Key Submissions/);assert.deepEqual(partial.errors,[]);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS '+(packaged?'packaged':'source')+': executive panel, site filters and theme fit, presentation modes, distinct summaries, filters/search/sort, 24-record slide and complete pagination, adaptive compact pages, milestone evidence, Details/Escape/focus, optional mapping, partial data and no external requests.');
+ console.log('PASS '+(packaged?'packaged':'source')+': grouped executive panel, submission tiles, annual and quarterly targets, site filters and theme fit, presentation modes, distinct summaries, filters/search/sort, 24-record slide and complete pagination, adaptive compact pages, milestone evidence, Details/Escape/focus, optional mapping, partial data and no external requests.');
 }
 async function run({packaged}={}){fs.mkdirSync(artifacts,{recursive:true});const {roles}=await import('./key-submissions.logic.js');let script,css;
  if(packaged){script='window.powerbi={};\n'+packaged.content.js+'\nwindow.keyFactory=o=>window.powerbi.visuals.plugins['+JSON.stringify(packaged.visual.guid)+'].create(o);';css=packaged.content.css;}

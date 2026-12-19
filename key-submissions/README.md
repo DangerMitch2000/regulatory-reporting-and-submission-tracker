@@ -1,17 +1,30 @@
-# Key Submissions 1.3.0
+# Key Submissions 1.4.0
 
-**Executive** opens with the ID business unit’s 2026 key submissions. Each submission counts once. The headline shows how many have a recorded approval and the share of the selected portfolio they represent.
+**Executive** shows one market tile per distinct key submission, grouped by the lead product. Select any tile to see the submission ID, full product list, country, site, dates, state and linked regulatory objectives. Repeat market codes can represent different submission IDs.
 
-[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.3.0/key-submissions-2026-1.3.0.0.pbiviz) · [Fictional demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/key-preview.html) · [Example panel with fictional data](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.3.0/key-executive-panel.png)
+[Download the Power BI package](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.4.0/key-submissions-2026-1.4.0.0.pbiviz) · [Fictional demo](https://dangermitch2000.github.io/regulatory-reporting-and-submission-tracker/key-preview.html) · [Sample panel with fictional data](https://github.com/DangerMitch2000/regulatory-reporting-and-submission-tracker/releases/download/key-submissions-2026-v1.4.0/key-executive-panel.png)
 
 ## Right-hand slide panel
 
-- Start at **600 × 660 pixels** for the right half of a widescreen slide. Capture with the pointer away from the heading. The panel was also tested at 470 × 520 and 720 × 780 in both themes. Wallace Sans Light and Wallace Sans use Segoe UI or Arial as fallbacks.
-- Hover over the heading or use Tab to reveal **Cards** and **Explore**. Both views have an **Executive** button to return. For an unfiltered presentation, first choose **Reset view** in Explore. Report filters still apply.
-- The headline and highlights include all matching distinct submissions, including those without a confirmed site. Search, dispatch requirement, site, country, stage and attention filters all apply before counting. Local filters appear under the title when active.
-- **By site** ranks the six main sites by total matching submissions. Each row gives the approved count in teal and the total at right. The blue segment covers the balance. A submission must have exactly one recognised main site after combining SCR aliases to appear in the bars. Rows with no matching records are omitted.
-- **Awaiting approval** counts submissions whose next milestone is approval. If there are none, the panel can show the number of main sites represented. **Peak approvals** counts approved submissions by the month and year of their actual approval, including ties. An approval may fall outside the dispatch year. The headline is a share of this portfolio, not a count of distinct regulatory objectives or a success rate.
-- Date conflicts, partial deliveries and missing evidence keep their existing treatment. A missing approval date cannot establish an approval. Check that the actual approval date and site fields are mapped before using these figures.
+- Start with a **600 × 660 pixel** visual. Move the pointer off the title before capture. The 24-submission, seven-group example was also tested at 470 × 520 and 720 × 780 in both themes. Larger portfolios can scroll inside the panel. Wallace Sans Light and Wallace Sans use Segoe UI or Arial as fallbacks.
+- Hover over the heading or press Tab for **Cards** and **Explore**. Both views offer an **Executive** button to return. Escape closes a submission and restores the selected tile.
+- The existing **ID / 2026** selection still determines which submissions qualify. Approval milestones can fall in later years. Use **Reset view** in Explore to clear local filters. The headline, groups and quarter counts follow the same selected submission IDs, including any attention filter. Power BI report filters still apply.
+
+## Reading the tiles
+
+| Colour | What counts |
+| --- | --- |
+| Teal | A submission with a recorded approval and no conflicting actual dates. A year is shown when all those approvals share one year. |
+| Blue | Approval is the next milestone and the latest target falls in 2027. The bottom strip counts these targets by calendar quarter. |
+| Violet | Approval is next and the target falls outside 2027. The actual target year appears when these records share one year. |
+| Gold | Dispatch or submission is the next milestone. |
+| Slate | A date conflict needs review or a pending approval lacks a usable target. |
+
+These figures count submissions. Distinct regulatory objective approvals are a separate measure. Only actual approval dates establish recorded approvals. In particular a 2027 target does not establish a 2027 approval.
+
+**Products.** Each tile uses the first nonblank product in the sorted list, as in Cards. Recognisable lead names are shortened for group labels. Grouping by lead name is a display convention rather than a formal product-family mapping. All associated products remain in Details.
+
+**Markets.** National markets are counted once across the filtered records using the offline country code list. EU and WHO group tiles stay outside that market count. A tile marked +N has multiple associated markets, a dash indicates no recorded market and a question mark indicates an unrecognised label. Open the tile for the source names. Multiple associations never split one submission into several tiles.
 
 ## Cards and Explore
 
@@ -33,7 +46,7 @@ The reference is **yesterday in the viewer's local calendar**, not a source refr
 
 ## Import and field mappings
 
-Import **key-submissions-2026-1.3.0.0.pbiviz** through **Visualizations → Import a visual from a file**, replacing the existing Key Submissions visual. Its identity and all 16 field roles are retained; no new mapping is required.
+Import **key-submissions-2026-1.4.0.0.pbiviz** through **Visualizations → Import a visual from a file**, replacing the existing Key Submissions visual. Its identity and all 16 field roles are retained; no new mapping is required.
 
 | Field | Source |
 | --- | --- |
