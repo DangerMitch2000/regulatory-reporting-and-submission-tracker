@@ -1,9 +1,9 @@
-# Dispatch Roadmap 1.8.0
+# Dispatch Roadmap 1.8.1
 
-**Overview and Status review now match Executive by default.** They share the same submission IDs, reporting months and seven-day allowance. Choose **Full Overview** for the wider operational chart. Diagnostics compares Full Overview against Executive and shows the most frequent reasons across all matching pages.
+**The Executive chart has more room.** The subtitle shows the business unit and submission total. Selecting a specific site or dispatch requirement adds that filter to the subtitle.
 
-With all sites selected, completed LM dispatches with a blank site count in the total and chart. The six site cards and site ranking use confirmed assignments only. The slide highlights the peak month, quarter and named site by completed LM dispatches.
+The narrower panel groups the busiest month, peak quarter and busiest site into three sections with larger completion counts. The same layout appears in screenshot mode.
 
-Inactive, withdrawn or cancelled submissions stay out of both charts. An inactive parent application excludes open work while preserving confirmed dispatch history. Inspect **Diagnostics → Excluded by state** for individual records and linked applications.
+The counting rules, site allocation, state checks and all 13 field mappings are unchanged from 1.8.0.
 
-Import **roadmap-2026-1.8.0.0.pbiviz** and replace the existing visual. All eleven original field mappings are retained. Check **Submission Status** and **ActualDispatch**. Map the two optional **Application ID** and **Application state** fields from the same linked Application table to enable the parent check.
+Import **roadmap-2026-1.8.1.0.pbiviz** in Power BI Desktop and replace the existing Roadmap when prompted.

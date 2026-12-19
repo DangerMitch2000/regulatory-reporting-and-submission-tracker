@@ -1,8 +1,8 @@
-# Dispatch Roadmap 1.8.0
+# Dispatch Roadmap 1.8.1
 
 ## Install or update
 
-In Power BI Desktop, choose **Visualizations → … → Import a visual from a file** and open **roadmap-2026-1.8.0.0.pbiviz**. Replace the existing Roadmap when prompted. The visual keeps its identity and the original eleven mappings. Check that **ActualDispatch** uses the actual LM dispatch date and **Submission Status** uses the submission’s own state.
+In Power BI Desktop, choose **Visualizations → … → Import a visual from a file** and open **roadmap-2026-1.8.1.0.pbiviz**. Replace the existing Roadmap when prompted. The visual keeps its identity and the original eleven mappings. Check that **ActualDispatch** uses the actual LM dispatch date and **Submission Status** uses the submission’s own state.
 
 To check inactive applications, add **Application ID** and **Application state** from the linked Application table. Map both together. Confirm the model relates each submission to the correct application before refreshing. Leaving these two fields unmapped disables the application check.
 
@@ -135,7 +135,7 @@ Both recorded-status summaries count **submissions**, including the summary grou
 
 ## Screenshot mode
 
-Choose the view, filters and **Theme before entering Screenshot mode**. Review counts and diagnostic controls stay off the Executive slide. Executive provides the compact slide layout with the chart, site strip and narrative panel; Overview and Status review retain their operational layouts. The selected theme and the same filtered counts are used. **Escape**, while the visual is focused, or **Exit screenshot mode** returns to the controls.
+Choose the view, filters and **Theme before entering Screenshot mode**. The Executive subtitle shows the business unit and submission count, plus any selected site or dispatch requirement. The monthly chart sits beside three completion highlights. Review counts and diagnostic controls stay off the slide. Overview and Status review retain their operational layouts. The selected theme and filtered counts carry over. Press **Escape** while the visual has focus or choose **Exit screenshot mode** to return to the controls.
 
 Executive is designed to fit a widescreen presentation frame. Review the final capture at its intended slide size. Screenshot mode does not change Power BI's platform export support. The demo and published preview images use synthetic data only.
 
@@ -151,4 +151,4 @@ Package from **roadmap/roadmap-2026/** using **npm run package -- --no-stats**. 
 
 Checks cover actual dispatch dates, blank-LBE fallback, submission-level diagnostics, seven-day boundaries, confirmed completion, six-site allocation/Scarborough aliases, distinct-count reconciliation, review evidence, exact drilldowns, the full-year average, source/packaged rendering, Light/Dark themes and responsive screenshot layouts. Existing checks continue covering operational classifications, year/reference-day separation, coverage, filters, sorting/copy/details, focus/scroll retention, partial/empty data and volume.
 
-Ordinary pushes and manual runs build and test artifacts. Publication requires either a manual run with **publish** enabled or a push whose commit message contains the exact version-specific marker **[publish roadmap-v1.8.0]**. Publication stages a draft and verifies uploaded bytes before making the preview public. A new version is required; existing public releases are never modified. Power BI Desktop/Service import and tenant-specific compatibility still require verification in the target environment.
+Ordinary pushes and manual runs build and test artifacts. Publication requires either a manual run with **publish** enabled or a push whose commit message contains the exact version-specific marker **[publish roadmap-v1.8.1]**. Publication stages a draft and verifies uploaded bytes before making the preview public. A new version is required; existing public releases are never modified. Power BI Desktop/Service import and tenant-specific compatibility still require verification in the target environment.

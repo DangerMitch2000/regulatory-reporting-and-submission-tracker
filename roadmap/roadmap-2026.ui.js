@@ -148,7 +148,7 @@ function executiveView(root,r,o,redraw,screenshot){
  const summary=summarizeExecutive(r);root.classList.add('executive-page');
  let captureControls;
  const state=root._executiveReview||(root._executiveReview={open:false,scope:'chart',month:'*',category:'*',site:'*',query:'',page:0,expanded:new Set(),sort:{column:'id',direction:'asc'}});
- const context=['Business unit: '+(o.businessUnit==='*'?'All':o.businessUnit??'Unassigned'),o.site==='*'?summary.scopeLabel:'Site: '+(r.siteOptions.find(item=>item.key===o.site)?.label||o.site),o.dispatchRequired!=='all'?'Dispatch required: '+dispatchLabel(o.dispatchRequired):''].filter(Boolean).join(' · ');
+ const context=['Business unit: '+(o.businessUnit==='*'?'All':o.businessUnit??'Unassigned'),o.site==='*'?'':'Site: '+(r.siteOptions.find(item=>item.key===o.site)?.label||o.site),o.dispatchRequired!=='all'?'Dispatch required: '+dispatchLabel(o.dispatchRequired):''].filter(Boolean).join(' · ');
  if(screenshot){
   root.replaceChildren();root.classList.add('slideCapture','executive-capture');root.tabIndex=0;
   const exit=()=>{const previous=root._normalViewSnapshot;root._normalViewSnapshot=null;root._slide=false;redraw();if(previous)restoreView(root,previous);};

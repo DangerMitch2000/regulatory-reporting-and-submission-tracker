@@ -54,6 +54,39 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  });
  const siteTotal=()=>executive().locator('[data-executive-site-total]').evaluateAll(nodes=>nodes.reduce((sum,item)=>sum+Number(item.getAttribute('data-executive-site-total')),0));
  const capture=async(name)=>{if(dir)await root.screenshot({path:path.join(dir,'roadmap-executive-'+mode+'-'+name+'.png')});};
+ const subtitle=async()=>(await executive().locator('.exec-context').textContent()).replace(/\s+/g,' ').trim();
+ const checkHighlights=async(width,label)=>{
+  const layout=await executive().evaluate(panel=>{
+   const main=panel.querySelector('.exec-main').getBoundingClientRect();
+   const chart=panel.querySelector('.exec-chart-plot').getBoundingClientRect();
+   const side=panel.querySelector('.exec-narrative'),rail=side.getBoundingClientRect();
+   const stats=[...side.querySelectorAll('[data-exec-stat]')];
+   const errors=[];
+   const fits=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+   const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+   const blocks=[...side.querySelectorAll('h3,p,[data-exec-stat]')].filter(el=>el.getClientRects().length);
+   for(const stat of stats){
+    const key=stat.dataset.execStat,box=stat.getBoundingClientRect();
+    if(!fits(box,rail)||!fits(box,main))errors.push(key+' extends outside the sidebar');
+    if(blocks.some(el=>el!==stat&&!stat.contains(el)&&overlaps(box,el.getBoundingClientRect())))errors.push(key+' overlaps another block');
+    const parts=[...stat.querySelectorAll('strong,.exec-stat-caption,.exec-stat-unit')];
+    if(parts.length!==3)errors.push(key+' requires value, caption and unit');
+    for(const node of [stat,...parts]){
+     const rect=node.getBoundingClientRect(),css=getComputedStyle(node);
+     if(!rect.width||!rect.height||css.visibility!=='visible'||Number(css.opacity)===0||!node.textContent.trim())errors.push(key+' is hidden or empty');
+     if(!fits(rect,box)||node.scrollWidth>node.clientWidth+1||node.scrollHeight>node.clientHeight+1)errors.push(key+' text clipped');
+    }
+    if(parts.some((el,i)=>parts.slice(i+1).some(other=>overlaps(el.getBoundingClientRect(),other.getBoundingClientRect()))))errors.push(key+' label and value overlap');
+   }
+   return {keys:stats.map(el=>el.dataset.execStat),errors,chartShare:chart.width/main.width,gap:rail.left-chart.right};
+  });
+  assert.deepEqual(layout.keys,['month','quarter','site'],label+' shows all completion highlights');
+  assert.deepEqual(layout.errors,[],label+' highlights fit at '+width);
+  if(width>=1280){
+   assert.ok(layout.chartShare>=.75,label+' chart covers at least three quarters of the main row at '+width+' ('+layout.chartShare+')');
+   assert.ok(layout.gap>=0&&layout.gap<=24,label+' sidebar begins within 24 pixels of the chart at '+width+' ('+layout.gap+')');
+  }
+ };
 
  assert.equal(await scope.getByRole('combobox',{name:'View',exact:true}).inputValue(),'executive','new visual opens its Executive view');
  assert.equal(await scope.getByRole('combobox',{name:'Business unit',exact:true}).inputValue(),'"ID"','Executive preserves ID default');
@@ -63,6 +96,8 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await send(fixture.flatMap(item=>[item,item]),false,appFields);await choose('Year','2026');await choose('Site','*');await choose('Dispatch required','all');
  assert.match(await executive().locator('h1').innerText(),/2026 LM Dispatch Overview/i);
  assert.match(await executive().locator('.exec-total-link').innerText(),/11 submissions/i);
+ assert.equal(await subtitle(),'Business unit: ID · 11 submissions','all-site subtitle keeps only the unit and total');
+ assert.doesNotMatch(await executive().innerText(),/Main sites \+ completions without site/i);
  assert.match(await executive().innerText(),/18 Dec 2026/);
  assert.match(await executive().locator('.exec-chart-basis').innerText(),/actual.*LBE.*initial/i);
  assert.deepEqual(await chartTotals(),{categories:[7,2,2],months:[2,0,1,1,0,2,1,0,0,0,1,3],total:11},'actual LM dates include April blank-site completion, pending work follows the seven-day rule');
@@ -150,7 +185,9 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
  await scope.getByRole('checkbox',{name:'Include inferred dispatches',exact:true}).uncheck();
  await choose('View','executive');
  await choose('Business unit','*');assert.equal((await chartTotals()).total,12,'shared BU filters apply to executive cohort');await choose('Business unit','"ID"');
- await choose('Site','site:ABO');await executive().locator('[data-executive-metric="total"]').click();await expectIDs(['EXEC-ON-LBE','EXEC-NO-LBE'],'executive site filtering does not reallocate multi-site submissions');await close();await choose('Site','*');
+ await choose('Site','site:ABO');
+ assert.equal(await subtitle(),'Business unit: ID · Site: ABO · 2 submissions','named site selection remains in the subtitle');
+ await executive().locator('[data-executive-metric="total"]').click();await expectIDs(['EXEC-ON-LBE','EXEC-NO-LBE'],'executive site filtering does not reallocate multi-site submissions');await close();await choose('Site','*');
  // Different submissions can use different spellings of the same site. The
  // top filter must select the same union as the combined Scarborough card.
  const scrFixture=[row('SCR-CODE-ONLY',{LatestDispatch:'2026-03-01',ActualDispatch:'2026-03-01',Site:'SCR'}),row('SCR-LONG-ONLY',{LatestDispatch:'2026-03-01',ActualDispatch:'2026-03-01',Site:'Abbott Diagnostics Scarborough, Inc.'})];
@@ -175,10 +212,11 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
   await choose('Theme',theme);
   const paints=await executive().evaluate(element=>[...element.querySelectorAll('.exec-legend-item')].map((item,index)=>({legend:getComputedStyle(item.querySelector('i')).backgroundColor,bar:getComputedStyle(element.querySelector('.exec-monthly-svg rect[data-category="'+index+'"]')).fill})));
   for(const paint of paints)assert.equal(paint.bar,paint.legend,theme+' chart and legend use matching category colours');
-  for(const [width,height]of [[1600,900],[1440,810],[1024,768],[800,650]]){
+  for(const [width,height]of [[1600,900],[1440,810],[1280,720],[1024,768],[800,650]]){
    await page.setViewportSize({width:Math.max(width+40,900),height:Math.max(height+80,800)});await resize(width,height);
    const normal=await root.evaluate(element=>({client:element.clientWidth,scroll:element.scrollWidth}));assert.ok(normal.scroll<=normal.client+1,theme+' executive root does not overflow horizontally at '+width);
    assert.equal((await chartTotals()).total,11);
+   await checkHighlights(width,theme+' interactive');
    const typography=await executive().evaluate(element=>({body:getComputedStyle(element).fontFamily,title:getComputedStyle(element.querySelector('h1')).fontFamily,weight:getComputedStyle(element.querySelector('h1')).fontWeight}));
    assert.match(typography.body,/Wallace Sans/);assert.match(typography.title,/Wallace Sans Light/);assert.equal(typography.weight,'300');
    await scope.getByRole('button',{name:'Screenshot mode',exact:true}).click();
@@ -191,6 +229,8 @@ module.exports=async function checkExecutive({page,assert=nodeAssert,path=nodePa
    await page.mouse.move(0,0);
    await page.waitForFunction(()=>{const toolbar=document.querySelector('.executive-capture-toolbar');return !toolbar||Number(getComputedStyle(toolbar).opacity)<=.01;});
    assert.equal(await executive().getAttribute('class').then(value=>value.includes('executive-screenshot')),true);
+   assert.equal(await subtitle(),'Business unit: ID · 11 submissions','presentation has the concise all-site subtitle');
+   await checkHighlights(width,theme+' presentation');
    assert.equal(await root.locator('.dispatch-diagnostics,[data-diagnostic-scope],.exec-review-link,.exec-scope-note').count(),0,'diagnostics stay off the presentation slide');
    assert.equal((await chartTotals()).total,11,'screenshot keeps the same executive cohort');assert.equal(await siteTotal(),10);
    assert.deepEqual(await executive().locator('.exec-metrics [data-percentage]').evaluateAll(items=>items.map(item=>[Number(item.dataset.count),Number(item.dataset.percentage)])),expectedMetrics.map(([,value])=>[value,value/chartIDs.length*100]),'screenshot summary uses the same counts and percentages as the chart');

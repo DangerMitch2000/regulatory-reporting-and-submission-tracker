@@ -62,7 +62,10 @@ function completionStat(kind,entries,year){
  const result=count(best)+' completed'+(leaders.length>1?' each':'');
  const stat=node('div',undefined,'exec-stat');
  stat.setAttribute('data-exec-stat',kind);stat.setAttribute('data-count',String(best));stat.setAttribute('data-leaders',leaders.join(','));
- stat.append(node('span',caption),node('strong',result));
+ const description=node('span',undefined,'exec-stat-description');
+ description.append(node('span',caption,'exec-stat-caption'),
+  node('span',leaders.length>1?'Completed each':best===1?'Completed dispatch':'Completed dispatches','exec-stat-unit'));
+ stat.append(node('strong',count(best)),description);
  const detail=singleSite||!best?caption:label+' in '+year+' · '+leaders.join(', ');
  stat.title=detail+' · '+result+' LM '+(best===1?'dispatch':'dispatches');
  stat.setAttribute('role','group');stat.setAttribute('aria-label',stat.title);
@@ -74,13 +77,13 @@ function renderNarrative(parent,summary){
  const quarters=Array.from({length:4},(_,q)=>({name:'Q'+(q+1),value:months.slice(q*3,q*3+3).reduce((sum,m)=>sum+m.value,0)}));
  const sites=(summary.sites||[]).map(site=>({name:site.shortLabel||site.label,value:number(site.totals?.[0])}));
  const sections=[
-  ['Progress overview','Power BI tracks completed and open dispatches across sites.','month',months],
-  [String(Number(summary.year)+1)+' focus','New dashboards will help teams spot trends and forecast workload.','quarter',quarters],
-  ['Key takeaway','Sites can plan from the same monthly dispatch figures.','site',sites]
+  ['Progress overview','Power BI tracks delivery and open work across sites.','month',months],
+  [String(Number(summary.year)+1)+' focus','New dashboards will help teams forecast workload from trends.','quarter',quarters],
+  ['Key takeaway','Sites can use the same figures to plan monthly dispatches.','site',sites]
  ];
  for(const [heading,body,kind,entries] of sections){
   const section=node('section');
-  section.append(node('h3',heading),node('p',body),completionStat(kind,entries,summary.year));
+  section.append(node('h3',heading),completionStat(kind,entries,summary.year),node('p',body));
   panel.append(section);
  }
  parent.append(panel);
