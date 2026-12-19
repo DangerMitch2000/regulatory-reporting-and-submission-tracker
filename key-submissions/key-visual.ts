@@ -39,7 +39,7 @@ export class Visual implements powerbi.extensibility.visual.IVisual {
       }
     });
     if (view) this.state.page = view.page;
-    this.root.scrollTop = scrollTop;
+    this.root.scrollTop = this.state.presentation && this.state.executive !== false ? 0 : scrollTop;
     if (this.state.selected) {
       const panel = this.root.querySelector<HTMLElement>('.detailPanel');
       if (panel && detailScroll !== undefined && (!previousSelected || previousSelected === this.state.selected)) panel.scrollTop = detailScroll;

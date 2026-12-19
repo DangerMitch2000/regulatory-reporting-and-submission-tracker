@@ -1,15 +1,9 @@
-# Key Submissions 1.2.0
+# Key Submissions 2026 · 1.3.0
 
-A presentation-first redesign for the existing 2026 / ID key-submission portfolio.
+Executive now opens with a large approval headline, ranked site bars and live highlights for a right-hand PowerPoint panel. Use a 600 × 660 pixel frame as a starting point. Move the pointer off the title before capturing.
 
-- Opens in clean Presentation mode with product-led cards, a concise progress summary and visible filter context.
-- Fits 24 submissions in three columns of eight in a full-slide visual around 1200 × 760 pixels. Smaller panels page without shrinking text; larger portfolios remain accessible.
-- Highlights each site's label in a compact badge alongside the country.
-- Explore retains the detailed table, with Dispatch, Submission and Approval together in wide layouts.
-- Adds Explore controls for country, site, stage, attention, sorting, Light/Dark themes and existing search/dispatch filtering.
-- Groups Details into readable milestone and record sections, with keyboard closing and stable focus.
-- Suppresses Power BI's generated field heading and retains all 16 existing mappings and the visual identity.
-- Corrects date-review records retaining an approved completion flag; qualification and distinct submission counts remain unchanged.
-- Uses yesterday as a clearly labelled reference for overdue/due-soon checks, not as a source refresh time.
+Hover over the title or press Tab for Cards and Explore. The full product list, milestone dates and overdue checks remain available there. Switch back with Executive. Filters carry across views.
 
-Import this package to replace the existing visual. No new fields are required. Presentation mode does not enable native Power BI static PowerPoint/PDF export for this uncertified preview. See the README for slide guidance and counting rules.
+The headline counts distinct key submissions with an approval recorded in the selected portfolio. Site bars show confirmed main site assignments. The release preserves the existing visual identity, all 16 field mappings and the 2026 ID selection rules.
+
+Import the updated Power BI package and confirm replacement. All release examples use fictional data. Verify the headline against the filtered records in your own report before presenting.

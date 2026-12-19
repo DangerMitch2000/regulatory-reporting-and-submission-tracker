@@ -1,4 +1,4 @@
-import {collect,selectPage,dateRoles,dispatchOptions,referenceDay,describeNext,stageOptions,attentionOptions,sortOptions} from './key-submissions.logic.js';
+import {collect,executiveSummary,siteCode,selectPage,dateRoles,dispatchOptions,referenceDay,describeNext,stageOptions,attentionOptions,sortOptions} from './key-submissions.logic.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const fmt=n=>!Number.isFinite(n)?'Not provided':new Date(n).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
 const joined=a=>a?.length?a.join('; '):'Not provided';
@@ -18,8 +18,83 @@ function milestoneCell(record,stage){
  else {const fallback=stage==='Dispatch'&&!planDate?.issue&&!Number.isFinite(planDate?.value)?record.dates.OriginalDispatch:planDate;cell.append(el('span',fallback===record.dates.OriginalDispatch?'Original plan':'Latest plan','history-label'),el('strong',fallback?.issue?'Check dates':fmt(fallback?.value)));}
  cell.title=stage+': '+['Original','Latest','Actual'].filter(prefix=>record.dates[prefix+stage]).map(prefix=>prefix+' '+dateText(record,prefix+stage)).join(' · ');return cell;
 }
+function executivePanel(root,records){
+ const {total,approved,awaiting,peak,peakMonths,sites}=executiveSummary(records);
+ if(!total){
+  const empty=el('p','No key submissions match the current filters.','exec-empty');
+  empty.setAttribute('role','status');
+  root.append(empty);
+  return;
+ }
+ const headline=el('section',undefined,'exec-headline');
+ const score=el('div',undefined,'exec-score');
+ function figure(n,key){
+  const item=el('strong',n.toLocaleString('en-US'));
+  item.dataset.testid='exec-'+key;
+  return item;
+ }
+ score.append(figure(approved,'approved'),el('span','of'),figure(total,'total'));
+ const statement=el('div');
+ statement.append(score,el('p','with an approval recorded'));
+ const rounded=Math.round(100*approved/total);
+ const share=rounded===0&&approved>0?'<1':rounded===100&&approved<total?'>99':String(rounded);
+ const fraction=el('strong',share+'%','exec-percent');
+ fraction.title='Share of selected key submissions with an approval recorded';
+ headline.append(statement,fraction);
+ if(total>=1000)headline.classList.add('exec-large');
+ root.append(headline);
+
+ const chart=el('section',undefined,'exec-chart');
+ chart.setAttribute('aria-label','Key submissions with one confirmed main site');
+ if(sites.length){
+  const heading=el('div',undefined,'exec-labels');
+  heading.append(el('h2','By site'),el('span','Approved / Total'));
+  chart.append(heading);
+  const bars=el('div',undefined,'exec-rows'),max=sites[0].total;
+  for(const entry of sites){
+   const row=el('div',undefined,'exec-site-row');
+   const track=el('div',undefined,'exec-track');
+   track.setAttribute('aria-hidden','true');
+   for(const count of [entry.approved,entry.total-entry.approved]){
+    const segment=el('span');segment.style.width=100*count/max+'%';track.append(segment);
+   }
+   const caption=el('span',undefined,'exec-count');
+   caption.append(el('strong',String(entry.approved)),el('span',' / '),el('b',String(entry.total)));
+   row.append(el('strong',entry.site),track,caption);
+   bars.append(row);
+  }
+  chart.append(bars);
+  if(sites.reduce((n,site)=>n+site.total,0)<total)chart.append(el('p','Confirmed main site assignments only','exec-scope'));
+ }else{
+  chart.append(el('p','No confirmed main site assignments','exec-empty'));
+ }
+ root.append(chart);
+
+ const facts=el('section',undefined,'exec-facts');
+ function fact(count,caption,detail){
+  const group=el('div',undefined,'exec-fact');
+  const label=el('p',caption);
+  if(detail)label.append(el('b',detail));
+  group.append(el('strong',String(count)),label);
+  facts.append(group);
+ }
+ if(awaiting)fact(awaiting,'Awaiting','approval');
+ else if(sites.length)fact(sites.length,sites.length===1?'Site':'Sites','represented');
+ if(peak){
+  const monthNames=peakMonths.map(m=>new Date(m+'-01T00:00:00Z').toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'}));
+  const paired=peakMonths.length===2&&peakMonths.every(m=>m.startsWith('2026-'));
+  const when=monthNames.length===1?monthNames[0]:paired?monthNames.map(m=>m.split(' ')[0]).join(' & '):'Tie across '+monthNames.length+' months';
+  fact(peak,'Peak approvals',when);
+  facts.lastChild.title=monthNames.join(', ')+' · '+peak+' approved submissions per month';
+ }else if(!awaiting){
+  fact(records.filter(record=>Number.isFinite(record.dates.ActualSubmission.value)).length,'Actual submission','date recorded');
+ }
+ if(facts.childElementCount)root.append(facts);
+}
+
 export function render(root,rows,{state={},onChange=(patch)=>{},missing=[],notice='',synthetic=false,dispatchMapped=true,viewport={},now=new Date()}={}){
  const presentation=state.presentation!==false,theme=state.theme==='dark'?'dark':'light',width=viewport.width||root.clientWidth||520,height=viewport.height||root.clientHeight||650,wide=width>=1000,asOf=referenceDay(now);
+ const executive=presentation&&state.executive!==false;
  const dispatchFilter=state.dispatchFilter||'all',dispatchLabel=labelFor(dispatchOptions,dispatchFilter);
  root.replaceChildren();root.className='keyView'+(presentation?' is-presentation':' is-explore')+(wide?' is-wide':' is-compact');root.dataset.theme=theme;
  root.onkeydown=e=>{if(e.key==='Escape'&&state.selected){e.preventDefault();e.stopPropagation();onChange({selected:null});}};
@@ -30,11 +105,29 @@ export function render(root,rows,{state={},onChange=(patch)=>{},missing=[],notic
  if(state.query?.trim())scopeParts.push('Search: “'+state.query.trim()+'”');
  const scope=el('p',scopeParts.join(' · '),'scope');identity.append(title,scope);
  const reference=el('p','Previous-day reference · '+fmt(asOf),'reference');reference.title='Reference date for overdue and upcoming milestones; not a source refresh timestamp.';identity.append(reference);header.append(identity);
- const mode=action(presentation?'Explore':'Presentation',()=>onChange({presentation:!presentation,selected:null}),'mode-toggle','presentation-toggle');mode.dataset.testid='presentation-toggle';mode.setAttribute('aria-pressed',String(presentation));mode.title=presentation?'Show search, filters and data checks':'Hide controls for a clean presentation view';header.append(mode);root.append(header);
+ const mode=action(presentation?'Explore':'Presentation',()=>change({presentation:!presentation,executive:false}),'mode-toggle','presentation-toggle');mode.dataset.testid='presentation-toggle';mode.setAttribute('aria-pressed',String(presentation));mode.title=presentation?'Show search, filters and data checks':'Hide controls for a clean presentation view';const navigation=el('nav',undefined,'key-modes');
+ navigation.setAttribute('aria-label','Key submission views');
+ const alternate=action(executive?'Cards':'Executive',()=>change({presentation:true,executive:!executive}),'mode-toggle','view-switch');
+ alternate.dataset.testid=executive?'cards-toggle':'executive-toggle';
+ navigation.append(alternate,mode);
+ if(executive){
+  root.classList.add('is-executive');
+  root.style.setProperty('--exec-unit',Math.max(11,Math.min(38,width/30,height/32))+'px');
+  title.textContent='Key Submissions';
+  scope.textContent='2026 · ID';
+  identity.replaceChildren(title,scope);
+  const filters=scopeParts.slice(dispatchFilter==='all'?3:2);
+  if(filters.length){
+   const details=el('p',filters.map(value=>value.startsWith('Site: ')?'Site: '+siteCode(state.site):value).join(' · '),'exec-filter');
+   details.title=details.textContent;identity.append(details);
+  }
+ }
+ header.append(navigation);root.append(header);
  if(synthetic)root.append(el('p','Fictional demonstration data','demo'));
  if(notice){const message=el('p',notice,'notice');message.setAttribute('role','status');root.append(message);}
  if(missing.length){root.append(el('p','Add '+missing.join(', ')+' to show the correct key submissions.','notice'));return;}
  const result=collect(rows,{dispatchFilter,dispatchMapped}),initial=selectPage(result.records,{...state,size:10,asOf}),summary=el('div',undefined,'summary');summary.setAttribute('aria-label','Submission summary');
+ if(executive){executivePanel(root,initial.matches);return initial;}
  for(const [key,label,tone]of [['total','Key submissions','neutral'],['overdue','Overdue','red'],['due30','Due in 30 days','amber'],['approved','Approved','green']]){
   const item=presentation?el('div',undefined,'summary-item '+tone):action('',()=>change({attention:key==='total'?'all':key}),'summary-item '+tone,'summary-'+key);
   item.dataset.testid='summary-'+key;item.append(el('strong',String(initial.summary[key])),el('span',label));

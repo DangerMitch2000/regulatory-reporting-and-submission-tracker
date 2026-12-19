@@ -64,10 +64,11 @@ jobs:
       - name: Prepare release files
         run: |
           mkdir -p key-release
-          cp key-submissions/dist/*.pbiviz key-release/key-submissions-2026-1.2.0.0.pbiviz
+          cp key-submissions/dist/*.pbiviz key-release/key-submissions-2026-1.3.0.0.pbiviz
           cp README.md key-release/KEY-SUBMISSIONS-INSTALL.md
           cp RELEASE-NOTES.md key-release/RELEASE-NOTES.md
           cp key-preview.html key-release/key-demo.html
+          cp key-submissions/verify/key-package-executive-panel.png key-release/key-executive-panel.png
           cp key-submissions/verify/key-presentation-wide.png key-release/key-presentation-wide.png
           cp key-submissions/verify/key-presentation-compact.png key-release/key-presentation-compact.png
           cp key-submissions/verify/key-details-compact.png key-release/key-details-compact.png
@@ -76,16 +77,16 @@ jobs:
           sha256sum * > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: key-submissions-2026-1.2.0
+          name: key-submissions-2026-1.3.0
           path: key-submissions/key-release/
       - name: Stage all assets in a draft, then publish the preview
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish) ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-           contains(github.event.head_commit.message, '[publish key-submissions-2026-v1.2.0]'))
+           contains(github.event.head_commit.message, '[publish key-submissions-2026-v1.3.0]'))
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: key-submissions-2026-v1.2.0
+          RELEASE_TAG: key-submissions-2026-v1.3.0
         run: |
           set -euo pipefail
           # Retry transient GitHub failures. Draft discovery uses the complete
@@ -147,7 +148,7 @@ jobs:
           if [ -z "$release_id" ]; then
             # If GitHub accepted creation but lost the response, rediscover the
             # existing draft before treating a retry's duplicate error as failure.
-            if ! retry_gh release create "$tag" --verify-tag --target "$tag_commit" --draft --prerelease --title 'Key Submissions 2026 1.2.0' --notes-file RELEASE-NOTES.md; then
+            if ! retry_gh release create "$tag" --verify-tag --target "$tag_commit" --draft --prerelease --title 'Key Submissions 2026 1.3.0' --notes-file RELEASE-NOTES.md; then
               release_id=$(find_release)
               if [ -z "$release_id" ]; then
                 echo "Draft creation failed and the complete release list contains no matching draft." >&2

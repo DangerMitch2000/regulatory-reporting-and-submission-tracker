@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-(async()=>{const {collect,selectPage,isKey,day,mapTable,referenceDay,describeNext,filterRows,summarizeRows,sortRows}=await import('./key-submissions.logic.js');const row=(id,x={})=>({SubID:id,KeySubmission:'Key Submission',BusinessUnit:'ID',LatestDispatch:'2026-03-01',...x});
+(async()=>{const {collect,executiveSummary,selectPage,isKey,day,mapTable,referenceDay,describeNext,filterRows,summarizeRows,sortRows}=await import('./key-submissions.logic.js');const row=(id,x={})=>({SubID:id,KeySubmission:'Key Submission',BusinessUnit:'ID',LatestDispatch:'2026-03-01',...x});
 assert.equal(isKey('Non-Key Submission'),false);assert.equal(isKey(' key submission '),true);assert.equal(isKey(''),false);assert.ok(Number.isNaN(day('2026-02-30')));assert.equal(day('2026-03-01T23:00:00-05:00'),Date.UTC(2026,2,1));
 const data=[row('a',{Product:'One'}),row('a',{Product:'Two',Country:'France'}),row('b',{KeySubmission:'Non-Key Submission'}),row('c',{BusinessUnit:'CMI'}),row('d',{ActualDispatch:'2025-01-01'}),row('e',{LatestDispatch:null}),row('f',{ActualDispatch:'2026-04-01',LatestDispatch:'2027-01-01',ActualSubmission:'2026-05-01',LatestApproval:'2026-07-01'}),row('g',{LatestDispatch:'bad',OriginalDispatch:'2026-01-01'}),row('h',{ActualDispatch:'2026-03-01',ActualApproval:'2026-08-01'}),row('i',{BusinessUnit:' id ',KeySubmission:'KEY SUBMISSION'}),row('',{})];let result=collect(data);assert.equal(result.records.length,4);assert.equal(result.records.find(r=>r.id==='a').products.length,2);assert.deepEqual(result.undated,['e']);assert.deepEqual(result.outside,['d']);assert.equal(result.excluded[0].id,'g');assert.equal(result.records.find(r=>r.id==='f').next,'Approval');assert.equal(result.records.find(r=>r.id==='h').next,'Approved');assert.equal(result.unidentified,1);
 const conflicting=collect([row('c'),row('c',{LatestDispatch:'2026-04-01'})]);assert.equal(conflicting.records.length,0);assert.equal(conflicting.excluded.length,1);
@@ -78,4 +78,17 @@ assert.equal(matchedMembership.length,1,'Local facets select whole submissions u
 assert.equal(matchedMembership[0],joinedMembership[0]);assert.deepEqual(matchedMembership[0].countries,['France','Germany']);
 
 result=collect(Array.from({length:30000},(_,i)=>row('K'+String(Math.floor(i/3)).padStart(5,'0'))));assert.equal(result.records.length,10000);assert.equal(selectPage(result.records).rows.length,10);assert.equal(selectPage(result.records,{page:1}).rows[0].id,'K00010');assert.equal(selectPage(result.records,{query:'K00010',page:99}).page,0);assert.equal(selectPage(result.records,{query:'absent'}).rows.length,0);assert.equal(selectPage(result.records.slice(0,3)).rows.length,3);
-console.log('PASS: fixed 2026, ID-only, exact key flag, no Non-Key false positives, date priority/conflicts, multiple memberships, 30,000 rows, yesterday reference, truthful milestone summaries, filter/sort/paging, canonical membership preservation and search.');})().catch(e=>{console.error(e);process.exit(1)});
+const checks=collect([
+ row('01',{Site:'scr',ActualApproval:'2026-03-05'}),
+ row('01',{Site:'Abbott Diagnostics Scarborough, Inc.',ActualApproval:'2026-03-05',Product:'Duplicate join'}),
+ row('02',{Site:'ADK',ActualApproval:'2027-03-07'}),
+ row('02',{Site:'ABO',ActualApproval:'2027-03-07'}),
+ row('03',{Site:'',ActualDispatch:'2026-04-04',ActualSubmission:'2026-05-04'}),
+ row('04',{Site:'Other',ActualApproval:'2026-12-32'}),
+ row('05',{Site:'  adk  ',ActualApproval:'2026-06-05'}),
+ row('05',{Site:'  adk  ',ActualApproval:'2026-06-08'})
+]).records;
+assert.deepEqual(executiveSummary(checks),{total:5,approved:2,awaiting:1,peak:1,peakMonths:['2026-03','2027-03'],sites:[{site:'ADK',total:1,approved:0},{site:'SCR',total:1,approved:1}]});
+assert.equal(executiveSummary(selectPage(checks,{attention:'approved',size:1}).matches).total,2);
+assert.deepEqual(executiveSummary([]),{total:0,approved:0,awaiting:0,peak:0,peakMonths:[],sites:[]});
+console.log('PASS: executive summaries, fixed 2026, ID-only, exact key flag, no Non-Key false positives, date priority/conflicts, multiple memberships, 30,000 rows, yesterday reference, truthful milestone summaries, filter/sort/paging, canonical membership preservation and search.');})().catch(e=>{console.error(e);process.exit(1)});

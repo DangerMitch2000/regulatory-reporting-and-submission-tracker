@@ -91,3 +91,34 @@ export function selectPage(records,options={}){
  const index=Math.min(Math.max(0,Number.isFinite(page)?Math.floor(page):0),pages-1);
  return {matches,baseMatches,summary,asOf,page:index,pages,size:pageSize,rows:matches.slice(index*pageSize,(index+1)*pageSize)};
 }
+
+const executiveSites = new Set(['ABO','ADJ','ADK','AJG','ARDG','SCR']);
+export function siteCode(value){
+ const site=clean(value).toUpperCase().replace(/\s+/g,' ');
+ return /^(?:ABBOTT DIAGNOSTICS SCARBOROUGH,? INC\.?|SCARBOROUGH|SCR\s*[-–·]\s*SCARBOROUGH)$/.test(site)?'SCR':site;
+}
+
+// The input is the full filtered list of distinct submissions, before pagination.
+export function executiveSummary(records){
+ const sites=new Map(),months=new Map();
+ let approved=0,awaiting=0;
+ for(const record of records){
+  if(record.next==='Approved'){
+   approved++;
+   const month=new Date(record.target).toISOString().slice(0,7);
+   months.set(month,(months.get(month)||0)+1);
+  }else if(record.next==='Approval')awaiting++;
+  const codes=new Set(record.sites.map(siteCode).filter(Boolean));
+  if(codes.size!==1)continue;
+  const [site]=codes;
+  if(!executiveSites.has(site))continue;
+  if(!sites.has(site))sites.set(site,{site,total:0,approved:0});
+  const group=sites.get(site);
+  group.total++;
+  if(record.next==='Approved')group.approved++;
+ }
+ const peak=Math.max(0,...months.values());
+ const peakMonths=[...months.keys()].filter(key=>months.get(key)===peak).sort();
+ return {total:records.length,approved,awaiting,peak,peakMonths,
+  sites:[...sites.values()].sort((a,b)=>b.total-a.total||a.site.localeCompare(b.site))};
+}
